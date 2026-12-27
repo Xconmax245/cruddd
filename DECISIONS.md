@@ -1,0 +1,48 @@
+# DECISIONS.md — CRUDD Flashcard App
+
+Choices not covered directly by `BUILD_DIRECTIVE.md` or `UI_AND_MOTION_DIRECTIVE.md`.
+
+## Stack & Libraries
+- **Required frontend stack:** Next.js (App Router), strict TypeScript, Tailwind CSS, Motion (Framer Motion), and **AOS (Animate On Scroll)** (requested by the owner for scroll-reveal animations; keep lightweight and honour `prefers-reduced-motion`). Do not build with standalone vanilla HTML/CSS/JS (`index.html`, `styles.css`, `app.js`).
+
+## Typography
+- **Display font:** `Manosque` (`Regular` 400, brush/script vernacular display font) self-hosted in `public/fonts/Manosque-Regular.woff2` (with `.woff` fallback). SIL OFL 1.1 license stored at `public/fonts/Manosque-LICENSE.txt`.
+- **Body / UI / Numeric font:** `Chillax` (weight `500`, sans-serif) from Fontshare (`https://api.fontshare.com/v2/css?f[]=chillax@500&display=swap`), requested by the owner and self-hosted locally in `public/fonts/Chillax-Medium.woff2` (with `.woff` fallback) so the app stays fully offline-first and low-data for mobile users with zero external font requests.
+# Frontend decisions
+
+- 2026-12-26: Built the initial frontend as a dependency-free static shell because the repository had no existing application scaffold. This keeps the visual layer lightweight and leaves backend integration boundaries clear for the next agent.
+- 2026-12-26: Used the supplied Manosque and Chillax font files through local `@font-face` declarations; no external font or service was added.
+
+# Backend decisions
+
+- **Library snapshots freeze text cards only.** Picture cards stay private: their images are never copied into a submission/library snapshot. The snapshot schema keeps `image_id`/`image_path` fields and an `image_paths` map for forward compatibility, and image-retention checks include submissions, library versions and challenges.
+- **Stable card refs.** Private cards use their own uuid as `card_ref`; library snapshot cards use `"<source_pack_id>:<card_id>"`, which stays the same across library versions of the same source pack, so progress (`review_state`) survives re-approval. Library version ids are deterministic: `md5(library_pack_id + snapshot hash)`.
+- **One pending submission per pack.** A unique partial index enforces it; identical content resubmitted is idempotent (returns the existing pending/approved submission); editing a pack creates a new snapshot that is only published on approval — the old approved version stays live until then.
+- **Self-approval rule.** A reviewer cannot approve a submission they made unless they are the only active admin (checked inside `crudd_review_submission`).
+- **Challenges.** Cards, order and timer are frozen at creation. Answers and alternatives are stripped from `crudd_get_challenge` until the caller has their own graded attempt. The creator must complete a run first (`not_ready` state before that). First attempt only, enforced by a unique `(challenge_id, user_id)` constraint; the attempt id makes retries idempotent. Grading is server-side with no override. `source_pack_id` is `ON DELETE SET NULL` so deleting the source pack never breaks the link.
+- **Exam plan "completed today"** = distinct in-scope cards answered correctly today (strict or overridden) using Lagos day boundaries; `remaining` = cards not yet answered correctly since the exam was created, union cards due today (no double counting); daily target = `max(1, ceil(remaining / days_left))`, 0 on/after exam day; archived after the exam date; warning above 100/day.
+- **Weak topics** use the last 20 attempts per topic (overridden results count toward accuracy), ranked weakest first, topics with fewer than 5 attempts excluded.
+- **Streak** is derived from stored attempts (at least one non-blank typed answer per Lagos day); it is never synced as a separate number.
+- **Offline sync.** Client-generated uuids for packs, cards, images, masks, runs and attempts; a `sync_receipts` row keyed by `(user, sync_id)` makes a whole batch replay-safe; row-level PK dedupe makes re-sends across batches safe too. **Newest edit wins** is strict: an incoming `updated_at` must be strictly newer than the stored row, otherwise the row is reported `stale` and left untouched. Attempts are never discarded: a missing run gets a placeholder run. Server re-grades attempts when trusted card content exists (private card in DB, library snapshot, text card payload), otherwise keeps the device's strict result. Review state is derived on the server from newly inserted attempts only.
+- **"I was right" override** is stored separately from the strict result. Attempts are append-only for users (no update/delete grants); the only change allowed is `overridden: false -> true` via `crudd_set_attempt_override`, and only for the caller's own non-strict-correct attempts. Timed-out cards are treated as misses.
+- **Temporary passwords.** Admin-issued through `POST /api/admin/users`; 16-char unambiguous alphabet; `must_change_password` blocks every guarded route (`403 PASSWORD_CHANGE_REQUIRED`) until `POST /api/auth/password` succeeds. Non-admin accounts cannot reset an admin's password.
+- **Disabled accounts.** Login refuses them and revokes the session server-side; every API guard and every RLS policy requires an active, non-disabled profile. A disabled user may still read their own profile row (so the login screen can explain the state).
+- **Rate limiting** uses two layers: an in-process sliding window plus the Postgres `crudd_rate_limit_hit` RPC so limits hold across serverless instances. Keys are SHA-256 hashed. Auth buckets fail closed if the DB limiter is unavailable.
+- **Uploads.** Private `images` bucket, 1 MB hard cap at the bucket, in the route and in validation; JPG/PNG/WebP detected by magic bytes (not the file name); objects stored at `"<owner_id>/<image_id>.<ext>"`; storage policies restrict owners to their own folder. Images referenced by any submission, library version or challenge snapshot cannot be deleted (trigger + `crudd_image_path_in_snapshots`).
+- **Sample pack** is never bundled: it exists only when an admin imports owner-supplied content (`scripts/import-content.mjs`), after which `POST /api/sample` copies it into a signed-in user's packs idempotently.
+- **Guests** never touch Supabase: guest packs, runs and progress live on the device; all API routes require a Bearer token.
+- **SQL grading mirror** (`crudd_norm_answer` / `crudd_grade`) is used for server-authoritative challenge grading and mirrors `src/backend/core/grade.ts` (NFKC, invisible chars removed, quotes/dashes/spaces unified, lowercase, whitespace collapsed, trailing `. , ; : ! ?` stripped, exact match only, no fuzzy matching). Both are covered by tests.
+- **Migrations** use a fixed `Africa/Lagos` UTC+1 offset (Nigeria has no DST) for date helpers.
+
+
+# Frontend decisions (continued, 2026-12-26)
+
+- **Guest mode lives entirely on the device.** Guest packs, attempts, runs and exams are kept in `localStorage` stores read through `useSyncExternalStore` (hydration-safe, cross-tab). Guest review state is derived client-side with the same `applyReviewEvent` function the server uses, guest exam plans use `computeLocalExamPlan` (same rules as `crudd_exam_plan`), and guest runs are always shuffled (BUILD_DIRECTIVE §5). Guests see priority ordering, confidence (Sure/Guessing), "I was right" overrides and synced features only as honest sign-in prompts.
+- **Signed-in packs always keep a device copy** so edits, history and review stay instant and offline-tolerant; server writes happen first for creates/edits and failures are reported honestly. Packs deleted while signed in are removed on the device; the server copy is soft-deleted via the packs API when reachable.
+- **Picture cards are device-only for guests.** The compressed image data URL and mask boxes are stored with the card in local storage, and picture cards are not pushed to the server by pack sync (the server snapshot schema is text-only). Picture cards are studied per box: all boxes are hidden and the asked box is highlighted; a compact answer box shows the label after submission.
+- **Deterministic UUID mapping for sync/import.** `toUuid` in `src/lib/run-remote.ts` maps `makeId()` ids (`pack_<uuid>`, `card_<uuid>`, …) to their embedded UUID, and derives a stable UUID from any other string, so retried guest imports and run syncs reuse the same row ids.
+- **One-time guest import offer.** After the first sign-in/sign-up on a device that still has guest packs, a dialog offers to import them (`createPackToServer`, idempotent). Viewed offers are remembered per user id in `localStorage`; text cards import, picture cards remain device-only and the dialog says so.
+- **Run setup picks the pack source** (local pack or `lib:` library pack). Card count counts cards (a picture card's boxes come along with it); reverse mode only offers reversible text cards; timer is off by default with 15/30/60/custom (5–600 s) and is timestamp-based so a backgrounded tab cannot pause it.
+- **Summary extras.** "Retry misses" starts a fresh run containing only the missed cards (strict misses, no override credit carried over). "New personal best" compares completed runs on the same pack title (strict score, then overridden score, then duration).
+- **No Supabase environment in this workspace**: auth and API routes return 503, and the UI surfaces the server message on the auth screen; everything guest-reachable works without any env.
+- **Old `info-screens.tsx` placeholder shell removed** (replaced by real screens: library, challenges, mistakes, progress, settings, feedback, admin/review/reports).

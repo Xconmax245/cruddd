@@ -1,0 +1,976 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import Image from "next/image";
+import {
+  AlertCircle,
+  BookOpen,
+  Brain,
+  Check,
+  ChevronDown,
+  Download,
+  FileText,
+  Flag,
+  Gauge,
+  Home,
+  ImagePlus,
+  LayoutDashboard,
+  Library,
+  ListChecks,
+  LogIn,
+  LogOut,
+  Menu,
+  Moon,
+  Plus,
+  Search,
+  Settings2,
+  ShieldCheck,
+  Sun,
+  Swords,
+  Upload,
+  UserRound,
+  Wifi,
+  WifiOff,
+  X,
+} from "lucide-react";
+import { MOTION_EASE } from "@/lib/motion";
+import { useApp } from "@/lib/app-context";
+import type { Screen } from "@/lib/guest-store";
+import { isIosSafari, promptInstall, useInstallState } from "@/lib/install";
+import { localData, useUserSettings } from "@/lib/local-store";
+import { resolveThemeWithSystem, useSystemDark } from "@/lib/settings";
+import { Button, Dialog, Label, toast } from "@/components/ui/primitives";
+
+const DESKTOP_NAV: Array<{ id: Screen; label: string; icon: typeof Home }> = [
+  { id: "home", label: "Home", icon: Home },
+  { id: "setup", label: "Study", icon: Brain },
+  { id: "packs", label: "My Packs", icon: ListChecks },
+  { id: "library", label: "Library", icon: BookOpen },
+  { id: "mistakes", label: "Mistakes", icon: AlertCircle },
+  { id: "progress", label: "Progress", icon: Gauge },
+  { id: "settings", label: "Settings", icon: Settings2 },
+];
+
+// Per BUILD_DIRECTIVE.md §11 precedence: Home, Packs, Library, Progress
+const MOBILE_NAV: Array<{ id: Screen; label: string; icon: typeof Home }> = [
+  { id: "home", label: "Home", icon: Home },
+  { id: "packs", label: "Packs", icon: ListChecks },
+  { id: "library", label: "Library", icon: BookOpen },
+  { id: "progress", label: "Progress", icon: Gauge },
+];
+
+const BRAND_LOGO_SRC = "/icons/icon-512.png";
+
+function BrandLogo({ size = 36 }: { size?: number }) {
+  return (
+    <Image
+      src={BRAND_LOGO_SRC}
+      alt="CRUDD"
+      width={size}
+      height={size}
+      className="h-full w-full scale-[1.6] object-contain"
+      priority
+    />
+  );
+}
+
+type MainNavId = "home" | "setup" | "packs" | "library" | "mistakes" | "progress" | "settings";
+type ShortcutId = "import" | "challenges" | "feedback";
+type MobileNavId = "home" | "packs" | "library" | "progress" | "more";
+
+interface NavLocation {
+  /** Highlighted item in the desktop Study desk nav, if any. */
+  desktop: MainNavId | null;
+  /** Highlighted item in the desktop Shortcuts list, if any. */
+  shortcut: ShortcutId | null;
+  /** Highlighted item in the mobile bottom bar ("more" = the More sheet). */
+  mobile: MobileNavId | null;
+}
+
+/**
+ * Single source of truth for which navigation item is current on each screen,
+ * so desktop, shortcuts and mobile always agree.
+ */
+const NAV_LOCATION: Record<Screen, NavLocation> = {
+  home: { desktop: "home", shortcut: null, mobile: "home" },
+  setup: { desktop: "setup", shortcut: null, mobile: "more" },
+  study: { desktop: null, shortcut: null, mobile: null },
+  summary: { desktop: null, shortcut: null, mobile: null },
+  packs: { desktop: "packs", shortcut: null, mobile: "packs" },
+  create: { desktop: "packs", shortcut: null, mobile: "packs" },
+  picture: { desktop: "packs", shortcut: null, mobile: "packs" },
+  library: { desktop: "library", shortcut: null, mobile: "library" },
+  mistakes: { desktop: "mistakes", shortcut: null, mobile: "more" },
+  progress: { desktop: "progress", shortcut: null, mobile: "progress" },
+  settings: { desktop: "settings", shortcut: null, mobile: "more" },
+  "change-password": { desktop: "settings", shortcut: null, mobile: "more" },
+  import: { desktop: null, shortcut: "import", mobile: "packs" },
+  challenges: { desktop: null, shortcut: "challenges", mobile: "more" },
+  challenge: { desktop: null, shortcut: "challenges", mobile: "more" },
+  feedback: { desktop: null, shortcut: "feedback", mobile: "more" },
+  review: { desktop: null, shortcut: null, mobile: "more" },
+  reports: { desktop: null, shortcut: null, mobile: "more" },
+  "admin-users": { desktop: null, shortcut: null, mobile: "more" },
+  "admin-library": { desktop: null, shortcut: null, mobile: "more" },
+  "admin-feedback": { desktop: null, shortcut: null, mobile: "more" },
+  auth: { desktop: null, shortcut: null, mobile: null },
+};
+
+/** Study and summary keep the calmest chrome: no nav, no plus. */
+function isFocusScreen(screen: Screen): boolean {
+  return screen === "study" || screen === "summary";
+}
+
+/* ------------------------------------------------------------------ */
+/* Gooey plus reveal (signature interaction, §4.5)                     */
+/* ------------------------------------------------------------------ */
+
+function GooeyPlus({
+  actions,
+}: {
+  actions: Array<{ label: string; hint: string; icon: typeof Plus; onSelect: () => void }>;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const reduce = useReducedMotion();
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    const onPointer = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onPointer);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onPointer);
+    };
+  }, [open]);
+
+  return (
+    <div
+      ref={containerRef}
+      className="shell-pop fixed bottom-[calc(5.5rem+var(--safe-bottom))] right-5 z-30 lg:bottom-8 lg:right-8"
+    >
+      <AnimatePresence>
+        {open ? (
+          <motion.div
+            initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.72, y: 24, borderRadius: 60 }}
+            animate={{ opacity: 1, scale: 1, y: 0, borderRadius: 26 }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.78, y: 20, borderRadius: 60 }}
+            transition={{ duration: 0.42, ease: MOTION_EASE.spring }}
+            role="menu"
+            aria-label="Add content"
+            className="mb-3 w-[min(19rem,calc(100vw-2.5rem))] origin-bottom-right overflow-hidden border border-border-soft bg-cloud p-2 shadow-[0_28px_64px_-20px_rgba(25,23,31,0.4)]"
+          >
+            {actions.map((action, index) => {
+              const Icon = action.icon;
+              return (
+                <motion.button
+                  key={action.label}
+                  type="button"
+                  role="menuitem"
+                  initial={reduce ? false : { opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.06 + index * 0.05, duration: 0.28, ease: MOTION_EASE.standard }}
+                  onClick={() => {
+                    setOpen(false);
+                    action.onSelect();
+                  }}
+                  className="group flex min-h-[52px] w-full items-center gap-3 rounded-[18px] px-3 py-2.5 text-left transition-colors hover:bg-lilac-mist"
+                >
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px_14px_12px_14px] bg-lilac-mist text-lavender-deep transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
+                    <Icon className="h-4 w-4" aria-hidden="true" strokeWidth={1.8} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm text-ink">{action.label}</span>
+                    <span className="block truncate text-xs text-ink/50">{action.hint}</span>
+                  </span>
+                </motion.button>
+              );
+            })}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
+      <motion.button
+        type="button"
+        whileHover={reduce ? undefined : { scale: 1.07, rotate: open ? 135 : 12 }}
+        whileTap={{ scale: 0.92 }}
+        animate={{
+          rotate: open ? 135 : 0,
+          borderRadius: open ? "46% 54% 52% 48% / 52% 46% 54% 48%" : "30% 34% 30% 36% / 32% 30% 36% 30%",
+        }}
+        transition={{ duration: 0.36, ease: MOTION_EASE.spring }}
+        onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label={open ? "Close add menu" : "Add content"}
+        className={`relative grid h-14 w-14 place-items-center text-cloud shadow-[0_14px_28px_-10px_rgba(25,23,31,0.5)] transition-colors duration-300 ${
+          open ? "bg-lavender-deep" : "bg-ink hover:bg-ink/90"
+        }`}
+      >
+        {!open ? (
+          <motion.span
+            initial={{ scale: 0, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 0.4, ease: MOTION_EASE.spring, delay: 0.35 }}
+            className="absolute right-1.5 top-1.5 h-3 w-3 rounded-full bg-lime ring-2 ring-ink"
+            aria-hidden="true"
+          />
+        ) : null}
+        <Plus className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
+      </motion.button>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* User menu                                                           */
+/* ------------------------------------------------------------------ */
+
+function UserMenu() {
+  const { auth, navigate, signOut } = useApp();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: MouseEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointer);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  if (!auth) {
+    return (
+      <button
+        type="button"
+        onClick={() => navigate("auth")}
+        className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border-soft bg-cloud px-3.5 text-xs text-ink/80 transition hover:border-lavender-deep hover:text-ink"
+      >
+        <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+        <span className="hidden sm:inline">Sign in</span>
+      </button>
+    );
+  }
+
+  const initials = auth.profile.name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
+
+  const isAdmin = auth.profile.role === "admin";
+  const isStaff = auth.profile.role === "reviewer" || isAdmin;
+
+  const items: Array<{ label: string; icon: typeof Home; action: () => void }> = [
+    { label: "My packs", icon: ListChecks, action: () => navigate("packs") },
+    { label: "Challenges", icon: Swords, action: () => navigate("challenges") },
+    { label: "Settings", icon: Settings2, action: () => navigate("settings") },
+    ...(isStaff ? [{ label: "Review queue", icon: ShieldCheck, action: () => navigate("review") }] : []),
+    ...(isStaff ? [{ label: "Reports", icon: Flag, action: () => navigate("reports") }] : []),
+    ...(isAdmin ? [{ label: "Admin: users", icon: UserRound, action: () => navigate("admin-users") }] : []),
+    ...(isAdmin ? [{ label: "Admin: library", icon: Library, action: () => navigate("admin-library") }] : []),
+    ...(isAdmin ? [{ label: "Admin: feedback", icon: FileText, action: () => navigate("admin-feedback") }] : []),
+  ];
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border-soft bg-cloud py-1 pl-1 pr-3 transition hover:border-lavender-deep"
+      >
+        <span className="grid h-8 w-8 place-items-center rounded-full bg-ink text-[11px] text-lime">
+          {initials || <UserRound className="h-4 w-4" aria-hidden="true" />}
+        </span>
+        <span className="hidden max-w-28 truncate text-xs text-ink/80 sm:inline">{auth.profile.name}</span>
+        <ChevronDown className={`h-3.5 w-3.5 text-ink/45 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+      </button>
+      <AnimatePresence>
+        {open ? (
+          <motion.div
+            initial={{ opacity: 0, y: -6, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.98 }}
+            transition={{ duration: 0.18, ease: MOTION_EASE.standard }}
+            role="menu"
+            className="absolute right-0 top-[calc(100%+8px)] z-40 w-60 rounded-2xl border border-border-soft bg-cloud p-1.5 shadow-[0_24px_56px_-24px_rgba(25,23,31,0.4)]"
+          >
+            <div className="px-3 py-2.5">
+              <p className="truncate text-sm text-ink">{auth.profile.name}</p>
+              <p className="truncate text-xs text-ink/50">{auth.user.email}</p>
+              <span className="mt-2 inline-flex rounded-full bg-lilac-mist px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] text-ink/70">
+                {auth.profile.role}
+              </span>
+            </div>
+            <div className="my-1 h-px bg-border-soft" />
+            {items.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.label}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpen(false);
+                    item.action();
+                  }}
+                  className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 text-left text-sm text-ink/80 transition hover:bg-lilac-mist hover:text-ink"
+                >
+                  <Icon className="h-4 w-4 text-ink/50" aria-hidden="true" strokeWidth={1.8} />
+                  {item.label}
+                </button>
+              );
+            })}
+            <div className="my-1 h-px bg-border-soft" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                void signOut();
+              }}
+              className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 text-left text-sm text-ink/70 transition hover:bg-error/8 hover:text-error"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" strokeWidth={1.8} />
+              Sign out
+            </button>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Mobile "more" sheet                                                 */
+/* ------------------------------------------------------------------ */
+
+function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { navigate, auth } = useApp();
+  const isAdmin = auth?.profile.role === "admin";
+  const isStaff = auth?.profile.role === "reviewer" || isAdmin;
+  const items: Array<{ label: string; hint: string; icon: typeof Home; screen: Screen }> = [
+    { label: "Study", hint: "Pick a pack and start", icon: Brain, screen: "setup" },
+    { label: "Mistakes", hint: "Your personal mistake deck", icon: AlertCircle, screen: "mistakes" },
+    { label: "Challenges", hint: "Duel a classmate with a link", icon: Swords, screen: "challenges" },
+    { label: "Settings", hint: "Sound, motion, account", icon: Settings2, screen: "settings" },
+    { label: "Feedback", hint: "Tell us what to fix", icon: FileText, screen: "feedback" },
+    ...(isStaff ? [{ label: "Review queue", hint: "Approve or reject submissions", icon: ShieldCheck, screen: "review" as Screen }] : []),
+    ...(isStaff ? [{ label: "Reports", hint: "Resolve card reports", icon: Flag, screen: "reports" as Screen }] : []),
+    ...(isAdmin ? [{ label: "Admin", hint: "Users, library and feedback", icon: LayoutDashboard, screen: "admin-users" as Screen }] : []),
+  ];
+
+  return (
+    <AnimatePresence>
+      {open ? (
+        <motion.div
+          className="fixed inset-0 z-[55] lg:hidden"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+        >
+          <div className="absolute inset-0 bg-ink/40 backdrop-blur-[2px]" onClick={onClose} aria-hidden="true" />
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="More destinations"
+            initial={{ y: "100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "100%" }}
+            transition={{ duration: 0.34, ease: MOTION_EASE.standard }}
+            className="absolute inset-x-0 bottom-0 rounded-t-[28px] border-t border-border-soft bg-cloud px-5 pb-[calc(1.5rem+var(--safe-bottom))] pt-3"
+          >
+            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-ink/15" aria-hidden="true" />
+            <div className="mb-3 flex items-center justify-between">
+              <Label>More</Label>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close menu"
+                className="grid h-10 w-10 place-items-center rounded-full text-ink/55 hover:bg-surface-muted"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {items.map((item, index) => {
+                const Icon = item.icon;
+                return (
+                  <motion.button
+                    key={item.label}
+                    type="button"
+                    initial={{ opacity: 0, y: 14, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ delay: 0.05 + index * 0.035, duration: 0.3, ease: MOTION_EASE.spring }}
+                    onClick={() => {
+                      onClose();
+                      navigate(item.screen);
+                    }}
+                    className="group flex min-h-[76px] flex-col items-start justify-between rounded-2xl border border-border-soft bg-cloud p-3.5 text-left transition hover:border-lavender-deep"
+                  >
+                    <Icon
+                      className="h-5 w-5 text-lavender-deep transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110"
+                      aria-hidden="true"
+                      strokeWidth={1.8}
+                    />
+                    <span>
+                      <span className="block text-sm text-ink">{item.label}</span>
+                      <span className="block text-[11px] leading-4 text-ink/50">{item.hint}</span>
+                    </span>
+                  </motion.button>
+                );
+              })}
+            </div>
+          </motion.div>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Theme toggle                                                        */
+/* ------------------------------------------------------------------ */
+
+function ThemeToggle() {
+  const settings = useUserSettings();
+  const systemDark = useSystemDark();
+  const resolved = resolveThemeWithSystem(settings.theme, systemDark);
+  const nextTheme = resolved === "dark" ? "light" : "dark";
+  const label = nextTheme === "dark" ? "Switch to dark mode" : "Switch to light mode";
+
+  return (
+    <button
+      type="button"
+      onClick={() => localData.settings.set({ ...settings, theme: nextTheme })}
+      aria-label={label}
+      title={label}
+      className="grid h-11 w-11 place-items-center rounded-full border border-border-soft bg-cloud text-ink/70 transition hover:border-lavender-deep hover:text-ink"
+    >
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.span
+          key={resolved}
+          initial={{ opacity: 0, rotate: -35, scale: 0.7 }}
+          animate={{ opacity: 1, rotate: 0, scale: 1 }}
+          exit={{ opacity: 0, rotate: 35, scale: 0.7 }}
+          transition={{ duration: 0.22, ease: MOTION_EASE.spring }}
+          className="grid place-items-center"
+        >
+          {resolved === "dark" ? (
+            <Sun className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <Moon className="h-4 w-4" aria-hidden="true" />
+          )}
+        </motion.span>
+      </AnimatePresence>
+    </button>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Install button (home screen)                                        */
+/* ------------------------------------------------------------------ */
+
+function InstallButton() {
+  const { installed, canPrompt } = useInstallState();
+  const [helpOpen, setHelpOpen] = useState(false);
+
+  const onInstall = async () => {
+    if (!canPrompt) {
+      setHelpOpen(true);
+      return;
+    }
+    const outcome = await promptInstall();
+    if (outcome === "accepted") {
+      toast({ title: "Installing CRUDD", description: "It will appear on your home screen shortly.", tone: "success" });
+    } else if (outcome === "unavailable") {
+      setHelpOpen(true);
+    }
+  };
+
+  if (installed) {
+    return (
+      <span
+        aria-label="CRUDD is installed"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-success/30 bg-success/10 px-3 text-xs text-success"
+      >
+        <Check className="h-4 w-4" aria-hidden="true" />
+        <span className="hidden sm:inline">Installed</span>
+      </span>
+    );
+  }
+
+  const steps = isIosSafari()
+    ? [
+        "Tap the Share button in Safari's toolbar.",
+        "Scroll down and choose “Add to Home Screen”, then tap “Add”.",
+      ]
+    : [
+        "On Android (Chrome): open the ⋮ menu and choose “Add to Home screen” or “Install app”.",
+        "On a computer: click the install icon in the address bar, or open the browser menu and choose “Install CRUDD”.",
+        "On iPhone / iPad: tap Share, then “Add to Home Screen”.",
+      ];
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => void onInstall()}
+        aria-label="Install CRUDD on your home screen"
+        className="group inline-flex min-h-11 items-center gap-2 rounded-full border border-border-soft bg-cloud px-3 text-xs text-ink/75 transition hover:border-lavender-deep hover:text-ink"
+      >
+        <Download
+          className="h-4 w-4 text-lavender-deep transition-transform duration-300 group-hover:-translate-y-0.5"
+          aria-hidden="true"
+        />
+        <span className="hidden sm:inline">Install app</span>
+      </button>
+      <Dialog
+        open={helpOpen}
+        onClose={() => setHelpOpen(false)}
+        title="Add CRUDD to your home screen"
+        description="Install it like a real app: it opens full-screen and works offline after the first load."
+        footer={<Button onClick={() => setHelpOpen(false)}>Got it</Button>}
+      >
+        <div className="space-y-3 text-sm text-ink/75">
+          <ol className="space-y-2.5">
+            {steps.map((step) => (
+              <li key={step} className="flex gap-2.5 leading-5">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-lavender-deep" aria-hidden="true" />
+                <span>{step}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="text-xs leading-5 text-ink/50">
+            Your browser hasn&apos;t offered its own install prompt yet. It can take a little time on the page before the
+            install option appears.
+          </p>
+        </div>
+      </Dialog>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Shell                                                               */
+/* ------------------------------------------------------------------ */
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const { screen, navigate, online, auth, activeRun } = useApp();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const navLocation = NAV_LOCATION[screen] ?? { desktop: null, shortcut: null, mobile: null };
+  const isMobileMore = navLocation.mobile === "more";
+
+  const onPlus = useCallback(
+    (target: "create" | "import" | "picture") => () => navigate(target),
+    [navigate],
+  );
+
+  const goTo = (next: Screen) => {
+    if (screen === "study" && activeRun && next !== "study" && next !== "summary") {
+      setConfirmLeave(true);
+      return;
+    }
+    navigate(next);
+  };
+
+  if (isFocusScreen(screen)) {
+    // Study and summary: calm, distraction-free chrome with a minimal top bar.
+    return (
+      <div className="flex min-h-dvh flex-col">
+        <header className="flex h-16 items-center justify-between px-5 sm:px-9 lg:px-12">
+          <button
+            type="button"
+            onClick={() => goTo("home")}
+            className="group flex min-h-11 items-center gap-2.5"
+            aria-label="Go to home"
+          >
+            <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-[12px_15px_12px_15px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
+              <BrandLogo size={36} />
+            </span>
+            <span className="text-xl tracking-[-0.06em] text-ink">crudd</span>
+          </button>
+          <div className="flex items-center gap-2">
+            <span className="hidden items-center gap-1.5 text-xs text-ink/55 sm:inline-flex">
+              {online ? (
+                <>
+                  <Wifi className="h-3.5 w-3.5 text-success" aria-hidden="true" /> On device
+                </>
+              ) : (
+                <>
+                  <WifiOff className="h-3.5 w-3.5 text-warning" aria-hidden="true" /> Offline
+                </>
+              )}
+            </span>
+            <UserMenu />
+          </div>
+        </header>
+        <main className="flex-1 px-4 pb-[calc(2rem+var(--safe-bottom))] pt-2 sm:px-8 lg:px-12">{children}</main>
+        <ConfirmLeaveDialog
+          open={confirmLeave}
+          onCancel={() => setConfirmLeave(false)}
+          onConfirm={() => {
+            setConfirmLeave(false);
+            navigate("setup");
+          }}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-dvh bg-transparent">
+      <div className="mx-auto flex min-h-dvh max-w-[1440px]">
+        {/* Desktop sidebar */}
+        <aside className="shell-intro sticky top-0 hidden h-dvh w-[236px] shrink-0 flex-col border-r border-border-soft bg-cloud/80 px-5 py-7 backdrop-blur-sm lg:flex">
+          <button
+            type="button"
+            onClick={() => goTo("home")}
+            className="group flex min-h-11 items-center gap-3 self-start px-2 text-left"
+            aria-label="Crudd home"
+          >
+            <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-[12px_15px_12px_15px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
+              <BrandLogo size={36} />
+            </span>
+            <span>
+              <span className="block text-xl leading-none tracking-[-0.06em] text-ink">crudd</span>
+              <span className="mt-1 block text-[9px] uppercase tracking-[0.2em] text-ink/40">Imperviax Dept</span>
+            </span>
+          </button>
+
+          <div className="mt-9 px-2">
+            <Label>Menu</Label>
+          </div>
+
+          <nav className="intro-list mt-3 space-y-0.5" aria-label="Main navigation">
+            {DESKTOP_NAV.map(({ id, label, icon: Icon }) => {
+              const active = navLocation.desktop === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => goTo(id)}
+                  aria-current={active ? "page" : undefined}
+                  className={`group relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors ${
+                    active ? "text-ink" : "text-ink/55 hover:bg-surface-muted hover:text-ink"
+                  }`}
+                >
+                  {active ? (
+                    <motion.span
+                      layoutId="nav-active-pill"
+                      className="absolute inset-0 rounded-xl bg-lilac-mist"
+                      transition={{ duration: 0.3, ease: MOTION_EASE.standard }}
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  {active ? (
+                    <span
+                      className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full bg-lavender-deep"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <Icon
+                    className="relative h-[17px] w-[17px] transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-110"
+                    strokeWidth={1.8}
+                    aria-hidden="true"
+                  />
+                  <span className="relative">{label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="mt-7 px-2">
+            <Label>More</Label>
+          </div>
+          <div className="intro-list mt-3 space-y-0.5" role="navigation" aria-label="Shortcuts">
+            {[
+              { id: "import" as ShortcutId, label: "Paste import", icon: Upload, screen: "import" as Screen },
+              { id: "challenges" as ShortcutId, label: "Challenges", icon: Swords, screen: "challenges" as Screen },
+              { id: "feedback" as ShortcutId, label: "Feedback", icon: FileText, screen: "feedback" as Screen },
+            ].map((item) => {
+              const active = navLocation.shortcut === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => goTo(item.screen)}
+                  aria-current={active ? "page" : undefined}
+                  className={`group relative flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-[13px] transition-colors ${
+                    active ? "text-ink" : "text-ink/50 hover:bg-surface-muted hover:text-ink"
+                  }`}
+                >
+                  {active ? (
+                    <motion.span
+                      layoutId="nav-shortcut-active-pill"
+                      className="absolute inset-0 rounded-xl bg-lilac-mist"
+                      transition={{ duration: 0.3, ease: MOTION_EASE.standard }}
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  {active ? (
+                    <span
+                      className="absolute left-0 top-1/2 h-4 w-1 -translate-y-1/2 rounded-full bg-lavender-deep"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <item.icon
+                    className="relative h-4 w-4 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-110"
+                    strokeWidth={1.8}
+                    aria-hidden="true"
+                  />
+                  <span className="relative">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-auto space-y-2.5 pt-6">
+            <div className="flex items-center gap-2.5 rounded-xl border border-border-soft bg-surface-muted/60 px-3 py-2.5 text-[11px] leading-4 text-ink/65">
+              <span
+                className={`h-2 w-2 shrink-0 rounded-full ${
+                  online ? "bg-success ring-4 ring-success/15" : "animate-crudd-pulse bg-warning ring-4 ring-warning/15"
+                }`}
+                aria-hidden="true"
+              />
+              {auth ? <span>Signed in · synced packs</span> : <span>Guest mode · saved on this device</span>}
+            </div>
+            {!auth ? (
+              <button
+                type="button"
+                onClick={() => navigate("auth")}
+                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border-soft bg-cloud px-3 text-xs text-ink/75 transition hover:border-lavender-deep hover:text-ink"
+              >
+                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                Sign in or create account
+              </button>
+            ) : null}
+          </div>
+        </aside>
+
+        <div className="min-w-0 flex-1">
+          <header className="shell-fade flex h-[68px] items-center justify-between gap-3 px-4 sm:px-8 lg:px-12">
+            <button
+              type="button"
+              onClick={() => goTo("home")}
+              className="group flex min-h-11 items-center gap-2.5 lg:hidden"
+              aria-label="Go to home"
+            >
+              <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-[11px_14px_11px_14px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
+                <BrandLogo size={32} />
+              </span>
+              <span className="text-xl tracking-[-0.06em] text-ink">crudd</span>
+            </button>
+
+            <span className="hidden text-[11px] uppercase tracking-[0.18em] text-ink/40 lg:block">
+              Imperviax Department
+            </span>
+
+            <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+              <AnimatePresence initial={false}>
+                {!online ? (
+                  <motion.span
+                    initial={{ opacity: 0, y: -6, scale: 0.94 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -4, scale: 0.96 }}
+                    transition={{ duration: 0.2, ease: MOTION_EASE.standard }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-warning/15 px-3 py-1.5 text-[11px] text-warning-ink"
+                  >
+                    <WifiOff className="h-3.5 w-3.5" aria-hidden="true" /> Offline
+                  </motion.span>
+                ) : null}
+              </AnimatePresence>
+              <button
+                type="button"
+                onClick={() => navigate("packs")}
+                aria-label="Search packs"
+                className="grid h-11 w-11 place-items-center rounded-full border border-border-soft bg-cloud text-ink/70 transition hover:border-lavender-deep hover:text-ink lg:hidden"
+              >
+                <Search className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <ThemeToggle />
+              <InstallButton />
+              <UserMenu />
+            </div>
+          </header>
+
+          <main
+            className={`mx-auto max-w-[1120px] px-4 pt-4 sm:px-8 sm:pt-6 lg:px-12 lg:pt-8 ${
+              isMobileMore
+                ? "pb-[calc(10.5rem+var(--safe-bottom))]"
+                : "pb-[calc(6.5rem+var(--safe-bottom))] lg:pb-16"
+            }`}
+          >
+            {children}
+          </main>
+        </div>
+      </div>
+
+      {/* Mobile bottom navigation */}
+      <nav
+        aria-label="Mobile navigation"
+        className="shell-rise fixed inset-x-0 bottom-0 z-20 border-t border-border-soft bg-cloud/95 pb-[var(--safe-bottom)] backdrop-blur-sm lg:hidden"
+      >
+        <div className="flex h-[68px] items-center justify-around px-2">
+          {MOBILE_NAV.slice(0, 2).map(({ id, label, icon: Icon }) => (
+            <MobileNavItem
+              key={id}
+              label={label}
+              icon={Icon}
+              active={navLocation.mobile === id}
+              onClick={() => goTo(id)}
+            />
+          ))}
+          <button
+            type="button"
+            onClick={() => setMoreOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={moreOpen}
+            aria-label="More destinations"
+            className={`flex min-h-11 min-w-[60px] flex-col items-center justify-center gap-1 rounded-xl px-2 text-[11px] transition ${
+              isMobileMore ? "text-ink" : "text-ink/50"
+            }`}
+          >
+            <span
+              className={`grid h-7 w-11 place-items-center rounded-full transition ${
+                isMobileMore ? "bg-lilac-mist text-lavender-deep" : ""
+              }`}
+            >
+              <Menu className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
+            </span>
+            More
+          </button>
+          {MOBILE_NAV.slice(2).map(({ id, label, icon: Icon }) => (
+            <MobileNavItem
+              key={id}
+              label={label}
+              icon={Icon}
+              active={navLocation.mobile === id}
+              onClick={() => goTo(id)}
+            />
+          ))}
+        </div>
+      </nav>
+
+      {!isFocusScreen(screen) ? (
+        <GooeyPlus
+          actions={[
+            { label: "New pack", hint: "Type cards by hand", icon: Plus, onSelect: onPlus("create") },
+            { label: "Paste notes", hint: "One line per card, fastest way", icon: Upload, onSelect: onPlus("import") },
+            { label: "Picture card", hint: "Add an image with answer boxes", icon: ImagePlus, onSelect: onPlus("picture") },
+          ]}
+        />
+      ) : null}
+
+      <MobileMoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
+
+      <ConfirmLeaveDialog
+        open={confirmLeave}
+        onCancel={() => setConfirmLeave(false)}
+        onConfirm={() => {
+          setConfirmLeave(false);
+          navigate("setup");
+        }}
+      />
+    </div>
+  );
+}
+
+function MobileNavItem({
+  label,
+  icon: Icon,
+  active,
+  onClick,
+}: {
+  label: string;
+  icon: typeof Home;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={active ? "page" : undefined}
+      className={`relative flex min-h-11 min-w-[60px] flex-col items-center justify-center gap-1 rounded-xl px-2 text-[11px] transition ${
+        active ? "text-ink" : "text-ink/50"
+      }`}
+    >
+      {active ? (
+        <motion.span
+          layoutId="mobile-nav-pill"
+          className="absolute inset-x-2 top-1 h-8 rounded-full bg-lilac-mist"
+          transition={{ duration: 0.3, ease: MOTION_EASE.spring }}
+          aria-hidden="true"
+        />
+      ) : null}
+      <motion.span
+        animate={{ scale: active ? 1.04 : 1, y: active ? -1 : 0 }}
+        transition={{ duration: 0.3, ease: MOTION_EASE.spring }}
+        className={`relative z-10 grid h-7 w-11 place-items-center rounded-full transition-colors duration-200 ${
+          active ? "text-lavender-deep" : ""
+        }`}
+      >
+        <Icon className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
+      </motion.span>
+      {label}
+      {active ? (
+        <motion.span
+          layoutId="mobile-nav-dot"
+          className="absolute bottom-0.5 h-1 w-1 rounded-full bg-lavender-deep"
+          transition={{ duration: 0.25, ease: MOTION_EASE.standard }}
+          aria-hidden="true"
+        />
+      ) : null}
+    </button>
+  );
+}
+
+function ConfirmLeaveDialog({
+  open,
+  onCancel,
+  onConfirm,
+}: {
+  open: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <Dialog
+      open={open}
+      onClose={onCancel}
+      title="Stop studying?"
+      description="The cards you already answered are saved. Cards you have not reached yet will not be counted. You can start again any time."
+      footer={
+        <>
+          <Button variant="ghost" onClick={onCancel}>
+            Keep going
+          </Button>
+          <Button variant="destructive" onClick={onConfirm}>
+            Stop studying
+          </Button>
+        </>
+      }
+    />
+  );
+}

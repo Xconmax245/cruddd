@@ -1,0 +1,16 @@
+{
+  "key": "sample",
+  "title": "Owner-supplied sample title",
+  "course": "",
+  "description": "Owner-supplied sample description",
+  "cards": [
+    {
+      "question": "Owner-supplied question",
+      "answer": "Owner-supplied answer",
+      "alternatives": [],
+      "source": "",
+      "topic": "",
+      "reversible": false
+    }
+  ]
+}

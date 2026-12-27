@@ -1,0 +1,716 @@
+@import "tailwindcss";
+@import "aos/dist/aos.css";
+
+/* ------------------------------------------------------------------ */
+/* Self-hosted fonts (public/fonts), no external requests.            */
+/* ------------------------------------------------------------------ */
+
+@font-face {
+  font-family: "Manosque";
+  src:
+    url("/fonts/Manosque-Regular.woff2") format("woff2"),
+    url("/fonts/Manosque-Regular.woff") format("woff");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Chillax";
+  src:
+    url("/fonts/Chillax-Medium.woff2") format("woff2"),
+    url("/fonts/Chillax-Medium.woff") format("woff");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ------------------------------------------------------------------ */
+/* Design tokens, BUILD_DIRECTIVE §12 + UI_AND_MOTION_DIRECTIVE §1.   */
+/* ------------------------------------------------------------------ */
+
+@theme {
+  --color-lavender: #b9a7f5;
+  --color-lavender-deep: #8d78db;
+  --color-lilac-mist: #ede7ff;
+  --color-cloud: #fdfcff;
+  --color-ink: #19171f;
+  --color-lime: #c7f36b;
+  --color-surface-muted: #f0edf5;
+  --color-border-soft: #e9e5ef;
+  --color-pink-muted: #e9a7bd;
+
+  --color-success: #448b69;
+  --color-error: #d95c70;
+  --color-warning: #d8a64a;
+  --color-warning-ink: #8a6418;
+  --color-info: #8d78db;
+
+  --font-display: "Manosque", Georgia, "Times New Roman", serif;
+  --font-sans: "Chillax", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-reveal: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+:root {
+  color-scheme: light;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+}
+
+/* Dark theme: remaps the same semantic tokens so every screen follows along. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --color-lavender: #c4b5f8;
+  --color-lavender-deep: #ab95f2;
+  --color-lilac-mist: #2b2342;
+  --color-cloud: #17141f;
+  --color-ink: #f1edfa;
+  --color-lime: #c7f36b;
+  --color-surface-muted: #1d1927;
+  --color-border-soft: #2c263a;
+  --color-pink-muted: #e2a3bc;
+  --color-success: #7bc79f;
+  --color-error: #f08a9a;
+  --color-warning: #e8bb70;
+  --color-warning-ink: #f2cf8f;
+  --color-info: #ab95f2;
+}
+
+html[data-theme="dark"],
+html[data-theme="dark"] body {
+  background-color: #0f0d14;
+}
+
+html[data-theme="dark"] body {
+  background-image:
+    radial-gradient(1100px 520px at 108% -8%, rgba(185, 167, 245, 0.14), transparent 62%),
+    radial-gradient(700px 420px at -10% 108%, rgba(199, 243, 107, 0.07), transparent 60%);
+}
+
+::selection {
+  background: var(--color-lavender);
+  color: var(--color-ink);
+}
+
+html[data-theme="dark"] ::selection {
+  color: #19171f;
+}
+
+/* Keep brand lime-on-ink tiles dark instead of inverting to a light tile. */
+html[data-theme="dark"] .bg-ink.text-lime {
+  background-color: #19171f;
+  color: var(--color-lime);
+}
+
+/* Lime text inside inverted ink cards needs a darker shade on the light card. */
+html[data-theme="dark"] .bg-ink .text-lime {
+  color: #4f7418;
+}
+
+/* Always-light accent chips keep dark ink text for contrast. */
+html[data-theme="dark"] [class~="bg-lime"][class~="text-ink"],
+html[data-theme="dark"] [class~="bg-lime/60"][class~="text-ink"],
+html[data-theme="dark"] [class~="bg-lavender"][class~="text-ink"] {
+  color: #19171f;
+}
+
+/* Modal scrims stay dark rather than turning into a light wash. */
+html[data-theme="dark"] .bg-ink\/40,
+html[data-theme="dark"] .bg-ink\/45 {
+  background-color: rgba(6, 5, 9, 0.62);
+}
+
+/* Native select chevron, recoloured for the active theme. */
+.crudd-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2319171f' stroke-opacity='0.55' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  padding-right: 2.5rem;
+}
+
+html[data-theme="dark"] .crudd-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23f1edfa' stroke-opacity='0.6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+html,
+body {
+  background-color: var(--color-cloud);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  /* clip (not hidden) keeps horizontal overflow in check without creating a
+     scroll container, which would break the sticky desktop sidebar. */
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  min-height: 100dvh;
+  /* Soft lavender wash anchored top-right; keeps the page mostly cloud white. */
+  background-image:
+    radial-gradient(1100px 520px at 108% -8%, rgba(185, 167, 245, 0.2), transparent 62%),
+    radial-gradient(700px 420px at -10% 108%, rgba(199, 243, 107, 0.12), transparent 60%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
+
+button,
+a,
+input,
+textarea,
+select,
+[role="button"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-lavender-deep);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* Thin, quiet scrollbars on desktop. */
+@media (pointer: fine) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(25, 23, 31, 0.18) transparent;
+  }
+
+  html[data-theme="dark"] * {
+    scrollbar-color: rgba(241, 237, 250, 0.22) transparent;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Keyframes, the motion vocabulary from UI_AND_MOTION_DIRECTIVE §4.  */
+/* ------------------------------------------------------------------ */
+
+@keyframes crudd-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  18% {
+    transform: translateX(-6px);
+  }
+  36% {
+    transform: translateX(6px);
+  }
+  54% {
+    transform: translateX(-4px);
+  }
+  72% {
+    transform: translateX(3px);
+  }
+  86% {
+    transform: translateX(-1px);
+  }
+}
+
+@keyframes crudd-dissolve {
+  0% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes crudd-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes crudd-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes crudd-blob {
+  0%,
+  100% {
+    border-radius: 58% 42% 46% 54% / 52% 48% 52% 48%;
+  }
+  50% {
+    border-radius: 46% 54% 58% 42% / 48% 52% 48% 52%;
+  }
+}
+
+@keyframes crudd-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes crudd-pop-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(199, 243, 107, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgba(199, 243, 107, 0);
+  }
+}
+
+@keyframes crudd-highlight-draw {
+  from {
+    background-size: 0% 100%;
+  }
+  to {
+    background-size: 100% 100%;
+  }
+}
+
+@keyframes crudd-pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes crudd-wiggle {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(-8deg);
+  }
+  60% {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes crudd-slide-underline {
+  from {
+    background-size: 0% 1.5px;
+  }
+  to {
+    background-size: 100% 1.5px;
+  }
+}
+
+@keyframes crudd-sheen {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(180%) skewX(-18deg);
+  }
+}
+
+/* Uses the individual `translate` property so it composes with Framer /
+   Tailwind transforms on the same element instead of overriding them. */
+@keyframes crudd-enter-up {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes crudd-fade-down {
+  from {
+    opacity: 0;
+    translate: 0 -10px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes crudd-rise-in {
+  from {
+    opacity: 0;
+    translate: 0 100%;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes crudd-pop-soft {
+  from {
+    opacity: 0;
+    scale: 0.8;
+    translate: 0 12px;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    translate: 0 0;
+  }
+}
+
+.animate-crudd-shake {
+  animation: crudd-shake 0.4s var(--ease-standard);
+}
+
+.animate-crudd-dissolve {
+  animation: crudd-dissolve 0.24s var(--ease-exit) forwards;
+}
+
+.animate-crudd-pulse {
+  animation: crudd-pulse 1.6s ease-in-out infinite;
+}
+
+.animate-crudd-blob {
+  animation: crudd-blob 7s ease-in-out infinite;
+}
+
+.animate-crudd-float {
+  animation: crudd-float 5s ease-in-out infinite;
+}
+
+.animate-crudd-pop-in {
+  animation: crudd-pop-in 0.42s var(--ease-spring) both;
+}
+
+.animate-crudd-pop-ring {
+  animation: crudd-pop-ring 0.65s var(--ease-standard) both;
+}
+
+.group:hover .group-hover-wiggle,
+.group:focus-visible .group-hover-wiggle {
+  animation: crudd-wiggle 0.5s var(--ease-standard);
+}
+
+/* Staggered intro cascade for screen content on every route change. */
+.screen-intro > * > *:not([class*="fixed"]) {
+  animation: crudd-enter-up 0.36s var(--ease-reveal) backwards;
+}
+
+.screen-intro > * > *:not([class*="fixed"]):nth-child(1) {
+  animation-delay: 0.02s;
+}
+
+.screen-intro > * > *:not([class*="fixed"]):nth-child(2) {
+  animation-delay: 0.05s;
+}
+
+.screen-intro > * > *:not([class*="fixed"]):nth-child(3) {
+  animation-delay: 0.08s;
+}
+
+.screen-intro > * > *:not([class*="fixed"]):nth-child(4) {
+  animation-delay: 0.11s;
+}
+
+.screen-intro > * > *:not([class*="fixed"]):nth-child(5) {
+  animation-delay: 0.14s;
+}
+
+.screen-intro > * > *:not([class*="fixed"]):nth-child(6) {
+  animation-delay: 0.17s;
+}
+
+.screen-intro > * > *:not([class*="fixed"]):nth-child(n + 7) {
+  animation-delay: 0.18s;
+}
+
+/* Staggered entrance for plain lists and grids (cards, rows, tiles). */
+.intro-list > * {
+  animation: crudd-enter-up 0.38s var(--ease-reveal) backwards;
+}
+
+.intro-list > *:nth-child(1) {
+  animation-delay: 0.03s;
+}
+
+.intro-list > *:nth-child(2) {
+  animation-delay: 0.06s;
+}
+
+.intro-list > *:nth-child(3) {
+  animation-delay: 0.09s;
+}
+
+.intro-list > *:nth-child(4) {
+  animation-delay: 0.12s;
+}
+
+.intro-list > *:nth-child(5) {
+  animation-delay: 0.15s;
+}
+
+.intro-list > *:nth-child(6) {
+  animation-delay: 0.18s;
+}
+
+.intro-list > *:nth-child(n + 7) {
+  animation-delay: 0.21s;
+}
+
+/* App shell opening sequence (plays once on first load). */
+.shell-intro > * {
+  animation: crudd-enter-up 0.5s var(--ease-reveal) backwards;
+}
+
+.shell-intro > *:nth-child(1) {
+  animation-delay: 0.02s;
+}
+
+.shell-intro > *:nth-child(2) {
+  animation-delay: 0.07s;
+}
+
+.shell-intro > *:nth-child(3) {
+  animation-delay: 0.12s;
+}
+
+.shell-intro > *:nth-child(4) {
+  animation-delay: 0.17s;
+}
+
+.shell-intro > *:nth-child(5) {
+  animation-delay: 0.22s;
+}
+
+.shell-intro > *:nth-child(n + 6) {
+  animation-delay: 0.26s;
+}
+
+.shell-fade {
+  animation: crudd-fade-down 0.5s var(--ease-reveal) backwards;
+}
+
+.shell-rise {
+  animation: crudd-rise-in 0.5s var(--ease-reveal) backwards;
+}
+
+.shell-pop {
+  animation: crudd-pop-soft 0.6s var(--ease-spring) 0.18s backwards;
+}
+
+/* Tactile press for plain buttons that do not use Framer Motion. */
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled):active {
+    transform: scale(0.98);
+  }
+}
+
+html[data-motion="reduced"] button:not(:disabled):active {
+  transform: none;
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-surface-muted) 0%,
+    var(--color-lilac-mist) 40%,
+    var(--color-surface-muted) 80%
+  );
+  background-size: 200% 100%;
+  animation: crudd-shimmer 1.6s linear infinite;
+}
+
+/* Organic liquid edge used on the floating plus control (signature #2). */
+.gooey-surface {
+  border-radius: 46% 54% 52% 48% / 52% 46% 54% 48%;
+}
+
+/* Editorial underline highlight used behind accented words. */
+.highlight-lime {
+  background-image: linear-gradient(transparent 62%, var(--color-lime) 62%, var(--color-lime) 92%, transparent 92%);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+
+/* Draws the lime highlight in from the left when the word first appears. */
+.highlight-draw {
+  animation: crudd-highlight-draw 0.72s var(--ease-reveal) 0.18s both;
+}
+
+/* Animated underline for text links and inline actions. */
+.link-underline {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 100% 1.5px;
+  transition: background-size 0.28s var(--ease-standard);
+}
+
+.link-underline:hover {
+  background-size: 100% 1.5px;
+}
+
+.link-underline-anim {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 0% 1.5px;
+  transition: background-size 0.28s var(--ease-standard);
+}
+
+.link-underline-anim:hover,
+.link-underline-anim:focus-visible {
+  background-size: 100% 1.5px;
+}
+
+/* Inset hairline for surfaces that need a border without layout shift. */
+.hairline {
+  box-shadow: inset 0 0 0 1px var(--color-border-soft);
+}
+
+/* Hide native number input spinners for the card-count control. */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* Screen-reader-only utility. */
+.sr-only-focusable:not(:focus):not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Reduced motion, honour the OS setting and the in-app preference.   */
+/* ------------------------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  [data-aos] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .animate-crudd-shake,
+  .animate-crudd-dissolve,
+  .animate-crudd-pulse,
+  .animate-crudd-blob,
+  .animate-crudd-float,
+  .animate-crudd-pop-in,
+  .animate-crudd-pop-ring,
+  .highlight-draw,
+  .group-hover-wiggle,
+  .skeleton,
+  .screen-intro > * > *:not([class*="fixed"]),
+  .intro-list > *,
+  .shell-intro > *,
+  .shell-fade,
+  .shell-rise,
+  .shell-pop {
+    animation: none !important;
+  }
+
+  .highlight-draw {
+    background-size: 100% 100%;
+  }
+
+  .animate-crudd-dissolve {
+    opacity: 0;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* The in-app "Reduce motion" preference forces the same settled state. */
+html[data-motion="reduced"] [data-aos] {
+  opacity: 1 !important;
+  transform: none !important;
+  transition: none !important;
+}
+
+html[data-motion="reduced"] .animate-crudd-shake,
+html[data-motion="reduced"] .animate-crudd-dissolve,
+html[data-motion="reduced"] .animate-crudd-pulse,
+html[data-motion="reduced"] .animate-crudd-blob,
+html[data-motion="reduced"] .animate-crudd-float,
+html[data-motion="reduced"] .animate-crudd-pop-in,
+html[data-motion="reduced"] .animate-crudd-pop-ring,
+html[data-motion="reduced"] .highlight-draw,
+html[data-motion="reduced"] .group-hover-wiggle,
+html[data-motion="reduced"] .skeleton,
+html[data-motion="reduced"] .screen-intro > * > *:not([class*="fixed"]),
+html[data-motion="reduced"] .intro-list > *,
+html[data-motion="reduced"] .shell-intro > *,
+html[data-motion="reduced"] .shell-fade,
+html[data-motion="reduced"] .shell-rise,
+html[data-motion="reduced"] .shell-pop {
+  animation: none !important;
+}
+
+html[data-motion="reduced"] .highlight-draw {
+  background-size: 100% 100%;
+}
+
+html[data-motion="reduced"] .animate-crudd-dissolve {
+  opacity: 0;
+}
+
+html[data-motion="reduced"] .group:hover .group-hover-wiggle {
+  animation: none !important;
+}
+
+@media print {
+  body {
+    background: white;
+  }
+}

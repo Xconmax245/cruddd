@@ -1,0 +1,461 @@
+/**
+ * Browser API client for the signed-in routes. The access token lives in
+ * localStorage and is sent as a Bearer token. Every call is wrapped so a
+ * network failure becomes a readable error rather than a thrown TypeError.
+ */
+
+"use client";
+
+import type { Role } from "@/backend/core/types";
+
+export type { Role };
+
+export interface SessionUser {
+  id: string;
+  email: string;
+}
+
+export interface Profile {
+  id: string;
+  name: string;
+  role: Role;
+  disabled: boolean;
+  must_change_password: boolean;
+  created_at: string;
+}
+
+export interface AuthSession {
+  access_token: string;
+  refresh_token: string;
+  expires_at: number | null;
+}
+
+export class ApiClientError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details: unknown;
+
+  constructor(status: number, code: string, message: string, details?: unknown) {
+    super(message);
+    this.name = "ApiClientError";
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+
+  get isNetwork(): boolean {
+    return this.code === "NETWORK";
+  }
+
+  get isUnauthenticated(): boolean {
+    return this.status === 401;
+  }
+
+  get isForbidden(): boolean {
+    return this.status === 403;
+  }
+}
+
+const STORAGE_KEY = "crudd.session.v1";
+
+export function loadStoredSession(): AuthSession | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<AuthSession> | null;
+    if (parsed && typeof parsed.access_token === "string" && typeof parsed.refresh_token === "string") {
+      return {
+        access_token: parsed.access_token,
+        refresh_token: parsed.refresh_token,
+        expires_at: typeof parsed.expires_at === "number" ? parsed.expires_at : null,
+      };
+    }
+  } catch {
+    // Fall through.
+  }
+  return null;
+}
+
+export function saveStoredSession(session: AuthSession | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (session) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+    else window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Storage unavailable, the session still works for this tab.
+  }
+}
+
+function authHeader(): Record<string, string> {
+  const session = loadStoredSession();
+  return session ? { Authorization: `Bearer ${session.access_token}` } : {};
+}
+
+interface RequestOptions {
+  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  body?: unknown;
+  /** Skip JSON content-type (used for FormData uploads). */
+  formData?: boolean;
+  signal?: AbortSignal;
+}
+
+async function rawRequest(path: string, options: RequestOptions = {}): Promise<Response> {
+  const headers: Record<string, string> = { ...authHeader() };
+  let body: BodyInit | undefined;
+  if (options.formData) {
+    body = options.body as FormData;
+  } else if (options.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(options.body);
+  }
+  try {
+    return await fetch(path, {
+      method: options.method ?? "GET",
+      headers,
+      body,
+      signal: options.signal,
+      cache: "no-store",
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") throw err;
+    throw new ApiClientError(0, "NETWORK", "You appear to be offline. Check your connection and try again.");
+  }
+}
+
+async function parse<T>(response: Response): Promise<T> {
+  const text = await response.text();
+  let data: unknown = null;
+  if (text.length > 0) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = null;
+    }
+  }
+  if (!response.ok) {
+    const envelope = data as { error?: { code?: string; message?: string; details?: unknown } } | null;
+    const code = envelope?.error?.code ?? "INTERNAL_ERROR";
+    const message =
+      envelope?.error?.message ??
+      (response.status === 401
+        ? "Sign in to continue."
+        : response.status === 404
+          ? "Not found."
+          : "Something went wrong on our side. Please try again.");
+    throw new ApiClientError(response.status, code, message, envelope?.error?.details);
+  }
+  return data as T;
+}
+
+export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await rawRequest(path, options);
+  return parse<T>(response);
+}
+
+/* ------------------------------------------------------------------ */
+/* Auth                                                                 */
+/* ------------------------------------------------------------------ */
+
+export const authApi = {
+  async login(email: string, password: string) {
+    const result = await api<{ session: AuthSession; user: SessionUser; profile: Profile; must_change_password: boolean }>(
+      "/api/auth/login",
+      { method: "POST", body: { email, password } },
+    );
+    saveStoredSession(result.session);
+    return result;
+  },
+
+  async signup(name: string, email: string, password: string) {
+    const result = await api<{
+      user: { id: string; email: string | null; name: string } | null;
+      session: AuthSession | null;
+      needsEmailConfirmation: boolean;
+    }>("/api/auth/signup", { method: "POST", body: { name, email, password } });
+    if (result.session) saveStoredSession(result.session);
+    return result;
+  },
+
+  async me() {
+    return api<{ user: SessionUser; profile: Profile; must_change_password: boolean }>("/api/auth/me");
+  },
+
+  async changePassword(currentPassword: string, newPassword: string) {
+    return api<{ ok: true; must_change_password: false }>("/api/auth/password", {
+      method: "POST",
+      body: { current_password: currentPassword, new_password: newPassword },
+    });
+  },
+
+  async logout() {
+    try {
+      await api<{ ok: true }>("/api/auth/logout", { method: "POST" });
+    } catch {
+      // Server-side revocation is best-effort; the local session is always cleared.
+    }
+    saveStoredSession(null);
+  },
+
+  async forgotPassword(email: string) {
+    return api<{ ok: true; message: string }>("/api/auth/forgot-password", { method: "POST", body: { email } });
+  },
+
+  async updateName(name: string) {
+    return api<{ profile: Profile }>("/api/profile", { method: "PATCH", body: { name } });
+  },
+};
+
+/* ------------------------------------------------------------------ */
+/* Response shapes used by screens                                      */
+/* ------------------------------------------------------------------ */
+
+export interface LibraryListItem {
+  library_pack_id: string;
+  current_version_id: string;
+  title: string;
+  course: string;
+  description: string;
+  card_count: number;
+  topics: string[];
+  updated_at: string;
+}
+
+export interface LibraryCard {
+  id: string;
+  pack_ref: string;
+  type: "text" | "picture";
+  question: string;
+  answer: string;
+  alternatives: string[];
+  source: string;
+  topic: string;
+  reversible: boolean;
+  image_id: string | null;
+  image_path: string | null;
+}
+
+export interface LibraryDetail {
+  library_pack_id: string;
+  version_id: string;
+  pack_ref: string;
+  approved_at: string;
+  snapshot: {
+    version: number;
+    pack: { title: string; course: string; description: string };
+    cards: LibraryCard[];
+  };
+}
+
+export interface SubmissionRow {
+  id: string;
+  pack_id: string;
+  status: "pending" | "approved" | "rejected" | "withdrawn";
+  reason: string | null;
+  note: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  content_hash?: string | null;
+  submitted_by?: string;
+  submitted_by_name?: string;
+  snapshot?: unknown;
+  library?: { library_pack_id: string; current_version_id: string | null; hidden: boolean } | null;
+}
+
+export interface ReportRow {
+  id: string;
+  card_ref: string;
+  reason: string;
+  note: string | null;
+  status: "open" | "resolved" | "dismissed";
+  resolution_note: string | null;
+  resolved_at: string | null;
+  created_at: string;
+  library_pack_id?: string | null;
+  pack_title?: string | null;
+  card?: { question: string; answer: string; source?: string } | null;
+}
+
+export interface HistoryRun {
+  run_id: string;
+  pack_ref: string;
+  pack_title: string;
+  mode: "normal" | "reverse";
+  strict_score: number;
+  overridden_score: number;
+  answered: number;
+  card_count: number;
+  strict_accuracy: number;
+  overridden_accuracy: number;
+  duration_ms: number | null;
+  started_at: string;
+  finished_at: string | null;
+  completed: boolean;
+}
+
+export interface MistakeRow {
+  card_ref: string;
+  stage: number;
+  due_on: string;
+  correct_days: string[];
+  days_correct_since_miss: number;
+  last_miss_at: string | null;
+  last_correct_at: string | null;
+  card: {
+    question: string;
+    answer: string;
+    source?: string;
+    topic?: string;
+    type?: string;
+    image_id?: string | null;
+    pack_id?: string;
+  } | null;
+}
+
+export interface TopicStatRow {
+  topic: string;
+  attempts: number;
+  strictCorrect: number;
+  overriddenCorrect: number;
+  accuracy: number;
+}
+
+export interface StreakResponse {
+  today: string;
+  current: number;
+  longest: number;
+  lastActive: string | null;
+  activeDates: string[];
+}
+
+export interface ExamPlanJson {
+  exam_id: string;
+  name: string;
+  date: string;
+  today: string;
+  days_left: number;
+  archived: boolean;
+  total_cards: number;
+  remaining: number;
+  due_count: number;
+  unseen_since_created: number;
+  daily_target: number;
+  warn_high_daily: boolean;
+  completed_today: number;
+  remaining_today: number;
+}
+
+export interface ExamRow {
+  id: string;
+  name: string;
+  date: string;
+  pack_refs: string[];
+  created_at: string;
+  updated_at: string;
+  archived_at: string | null;
+  plan: ExamPlanJson | null;
+}
+
+export interface AdminUserRow {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  disabled: boolean;
+  must_change_password: boolean;
+  created_at: string;
+  last_sign_in_at: string | null;
+}
+
+export interface AdminLibraryRow {
+  id: string;
+  source_pack_id: string | null;
+  current_version_id: string | null;
+  hidden: boolean;
+  created_at: string;
+  updated_at: string;
+  title: string;
+  course: string;
+  card_count: number;
+}
+
+export interface FeedbackRow {
+  id: string;
+  message: string;
+  status: "new" | "read" | "closed";
+  created_at: string;
+  user_id?: string;
+}
+
+export interface ChallengeListItem {
+  code: string;
+  title: string;
+  course: string;
+  card_count: number;
+  settings: { mode: "normal" | "reverse"; count: number; timer_seconds: number | null };
+  revoked: boolean;
+  created_at: string;
+}
+
+export interface ChallengeCardView {
+  id: string;
+  type: "text" | "picture";
+  prompt?: string;
+  question: string | null;
+  answer: string | null;
+  alternatives?: string[];
+  source?: string;
+  topic?: string;
+  image_url?: string | null;
+  image_path?: string | null;
+}
+
+export interface LeaderboardRow {
+  rank: number;
+  user_id: string;
+  name: string;
+  score: number;
+  total: number;
+  duration_ms: number;
+  is_me: boolean;
+  is_creator: boolean;
+  attempted_at: string;
+}
+
+export interface ChallengeView {
+  state: "ready" | "not_found" | "revoked" | "not_ready";
+  id?: string;
+  code?: string;
+  title?: string;
+  course?: string;
+  settings?: { mode: "normal" | "reverse"; count: number; timer_seconds: number | null };
+  is_creator?: boolean;
+  creator_done?: boolean;
+  cards?: ChallengeCardView[];
+  my_attempt?: {
+    id: string;
+    score: number;
+    total: number;
+    duration_ms: number;
+    created_at: string;
+    answers: Record<string, string>;
+    results?: Array<{ card_ref: string; strict_correct: boolean; timed_out: boolean; typed?: string }>;
+  } | null;
+  leaderboard?: LeaderboardRow[];
+}
+
+export interface ChallengeAttemptResponse {
+  attempt: { id: string; score: number; total: number; duration_ms: number; created_at: string };
+  idempotent: boolean;
+  review: Array<{
+    card_ref: string;
+    typed: string;
+    strict_correct: boolean;
+    timed_out: boolean;
+    question: string;
+    answer: string;
+    alternatives: string[];
+    source: string;
+  }>;
+  leaderboard: LeaderboardRow[];
+}
