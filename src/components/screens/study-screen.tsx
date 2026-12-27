@@ -949,7 +949,7 @@ function StudyRunScreen() {
       <div className="mb-6 flex items-center gap-3">
         <ProgressBar value={index + (isResult ? 1 : 0)} max={total} label="Progress" tone={isResult && effective ? "success" : "lavender"} className="flex-1" />
         {timer && remainingMs !== null ? (
-          <ProgressRing value={remainingMs} max={timer * 1000} size={30} stroke={3} tone={lowTime ? "#d95c70" : "#8d78db"} />
+          <ProgressRing value={remainingMs} max={timer * 1000} size={30} stroke={3} tone={lowTime ? "var(--color-error)" : "var(--color-info)"} />
         ) : null}
       </div>
 

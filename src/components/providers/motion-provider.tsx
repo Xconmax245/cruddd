@@ -5,18 +5,31 @@ import AOS from "aos";
 import { MotionConfig } from "framer-motion";
 import { loadSettings, resolveTheme } from "@/lib/settings";
 
+/**
+ * Owns both motion systems:
+ *  - AOS for scroll-triggered reveals ([data-aos] elements inside every screen)
+ *  - Framer Motion's MotionConfig for component-level animation
+ *
+ * AOS is initialised once and then refreshed whenever the route changes or
+ * the user flips the in-app motion preference, so elements mounted after
+ * navigation still animate in.
+ */
 export function MotionAndScrollProvider({
   children,
 }: {
   children: React.ReactNode;
 }) {
   useEffect(() => {
-    const applyMotionAttr = () => {
+    const prefersReduced = () => {
       const current = loadSettings();
-      const reduced =
+      return (
         current.motion === "reduced" ||
-        (current.motion === "system" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-      document.documentElement.dataset.motion = reduced ? "reduced" : "full";
+        (current.motion === "system" && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      );
+    };
+
+    const applyMotionAttr = () => {
+      document.documentElement.dataset.motion = prefersReduced() ? "reduced" : "full";
     };
     const applyThemeAttr = () => {
       document.documentElement.dataset.theme = resolveTheme(loadSettings().theme);
@@ -24,38 +37,50 @@ export function MotionAndScrollProvider({
     applyMotionAttr();
     applyThemeAttr();
 
-    const prefersReduced = () =>
-      loadSettings().motion === "reduced" ||
-      (loadSettings().motion === "system" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-
     AOS.init({
-      duration: prefersReduced() ? 0 : 480,
+      duration: 560,
       easing: "ease-out-cubic",
       once: true,
-      offset: 28,
+      offset: 40,
+      delay: 0,
+      mirror: false,
+      anchorPlacement: "top-bottom",
+      disableMutationObserver: false,
       disable: () => prefersReduced(),
     });
+    // Elements rendered before the first paint (the initial route) need one
+    // settle pass after init.
+    window.setTimeout(() => {
+      try {
+        AOS.refreshHard();
+      } catch {
+        // AOS not ready on very old browsers; the CSS fallback keeps content visible.
+      }
+    }, 0);
+
+    const onMotionChange = () => {
+      applyMotionAttr();
+      try {
+        AOS.refreshHard();
+      } catch {
+        // ignore
+      }
+    };
 
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const onMediaChange = () => {
-      applyMotionAttr();
-      AOS.refreshHard();
-    };
+    const onMediaChange = () => onMotionChange();
     const colorScheme = window.matchMedia("(prefers-color-scheme: dark)");
-    const onColorSchemeChange = () => {
-      applyThemeAttr();
-    };
-    const onSettingsChange = () => {
-      applyMotionAttr();
-      applyThemeAttr();
-    };
+    const onColorSchemeChange = () => applyThemeAttr();
+    window.addEventListener("crudd:settings", onMotionChange);
+    window.addEventListener("crudd:route", onMotionChange);
     media.addEventListener("change", onMediaChange);
     colorScheme.addEventListener("change", onColorSchemeChange);
-    window.addEventListener("crudd:settings", onSettingsChange);
+
     return () => {
+      window.removeEventListener("crudd:settings", onMotionChange);
+      window.removeEventListener("crudd:route", onMotionChange);
       media.removeEventListener("change", onMediaChange);
       colorScheme.removeEventListener("change", onColorSchemeChange);
-      window.removeEventListener("crudd:settings", onSettingsChange);
     };
   }, []);
 

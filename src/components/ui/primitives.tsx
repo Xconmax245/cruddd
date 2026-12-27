@@ -853,7 +853,7 @@ export function ProgressRing({
   max = 100,
   size = 56,
   stroke = 5,
-  tone = "lavender-deep",
+  tone = "var(--color-lavender-deep)",
   children,
 }: {
   value: number;
@@ -869,13 +869,21 @@ export function ProgressRing({
   return (
     <span className="relative inline-grid place-items-center" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(25,23,31,0.08)" strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke="currentColor"
+          className="text-ink/15"
+          strokeWidth={stroke}
+        />
         <motion.circle
           cx={size / 2}
           cy={size / 2}
           r={r}
           fill="none"
-          stroke={tone}
+          style={{ stroke: tone }}
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={c}

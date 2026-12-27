@@ -104,6 +104,32 @@ html[data-theme="dark"] ::selection {
 html[data-theme="dark"] .bg-ink.text-lime {
   background-color: #19171f;
   color: var(--color-lime);
+  box-shadow: inset 0 0 0 1px rgba(241, 237, 250, 0.12);
+}
+
+/* Inverted ink cards become light in dark mode, so their lime progress fill
+   and ink track need to be darkened to stay visible on the light surface. */
+html[data-theme="dark"] .bg-ink [role="progressbar"] {
+  background-color: rgba(25, 23, 31, 0.12);
+}
+
+html[data-theme="dark"] .bg-ink [role="progressbar"] > .bg-lime {
+  background-color: #4f7418;
+}
+
+/* Muted cloud text inside inverted cards sits on a light surface in dark mode. */
+html[data-theme="dark"] .bg-ink [class~="text-cloud/55"] {
+  color: color-mix(in oklab, var(--color-cloud) 68%, transparent);
+}
+
+html[data-theme="dark"] .bg-ink [class~="text-cloud/35"] {
+  color: color-mix(in oklab, var(--color-cloud) 50%, transparent);
+}
+
+/* Lift the faintest ink metadata tiers so small labels stay readable on dark surfaces. */
+html[data-theme="dark"] [class~="text-ink/40"],
+html[data-theme="dark"] [class~="text-ink/45"] {
+  color: color-mix(in oklab, var(--color-ink) 52%, transparent);
 }
 
 /* Lime text inside inverted ink cards needs a darker shade on the light card. */
