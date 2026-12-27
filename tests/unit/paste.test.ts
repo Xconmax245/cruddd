@@ -147,11 +147,11 @@ describe("validateCardFields", () => {
 });
 
 describe("helpers", () => {
-  it("AI prompt is the exact required text", () => {
+  it("AI prompt asks for the exact format and alternative accepted answers", () => {
     expect(AI_PROMPT).toBe(
       "Turn my notes into flashcards. Output only lines in this format:\n" +
         "question | answer | other accepted answers separated by ; | source | topic\n" +
-        "One fact per card. Answers of 1 to 5 words. Never use | inside a field. Use only facts in my notes. Leave unknown fields empty.\n" +
+        "One fact per card. Answers of 1 to 5 words. In the third field, include any other accepted answers, synonyms, abbreviations, or spelling variants separated by ; whenever they exist; otherwise leave it empty. Never use | inside a field. Use only facts in my notes. Leave unknown fields empty.\n" +
         "Notes: [paste here]",
     );
   });

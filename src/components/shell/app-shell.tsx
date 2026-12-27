@@ -847,18 +847,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-haspopup="dialog"
             aria-expanded={moreOpen}
             aria-label="More destinations"
-            className={`flex min-h-11 min-w-[60px] flex-col items-center justify-center gap-1 rounded-xl px-2 text-[11px] transition ${
+            className={`relative flex min-h-[52px] min-w-[60px] flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] transition ${
               isMobileMore ? "text-ink" : "text-ink/50"
             }`}
           >
+            {isMobileMore ? (
+              <motion.span
+                layoutId="mobile-nav-pill"
+                className="absolute inset-x-1 inset-y-0.5 rounded-2xl bg-lilac-mist"
+                transition={{ duration: 0.3, ease: MOTION_EASE.spring }}
+                aria-hidden="true"
+              />
+            ) : null}
             <span
-              className={`grid h-7 w-11 place-items-center rounded-full transition ${
-                isMobileMore ? "bg-lilac-mist text-lavender-deep" : ""
+              className={`relative z-10 grid h-7 w-11 place-items-center rounded-full transition ${
+                isMobileMore ? "text-lavender-deep" : ""
               }`}
             >
               <Menu className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
             </span>
-            More
+            <span className="relative z-10 whitespace-nowrap leading-none">More</span>
           </button>
           {MOBILE_NAV.slice(2).map(({ id, label, icon: Icon }) => (
             <MobileNavItem
@@ -912,14 +920,14 @@ function MobileNavItem({
       type="button"
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`relative flex min-h-11 min-w-[60px] flex-col items-center justify-center gap-1 rounded-xl px-2 text-[11px] transition ${
+      className={`relative flex min-h-[52px] min-w-[60px] flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] transition ${
         active ? "text-ink" : "text-ink/50"
       }`}
     >
       {active ? (
         <motion.span
           layoutId="mobile-nav-pill"
-          className="absolute inset-x-2 top-1 h-8 rounded-full bg-lilac-mist"
+          className="absolute inset-x-1 inset-y-0.5 rounded-2xl bg-lilac-mist"
           transition={{ duration: 0.3, ease: MOTION_EASE.spring }}
           aria-hidden="true"
         />
@@ -933,15 +941,7 @@ function MobileNavItem({
       >
         <Icon className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
       </motion.span>
-      {label}
-      {active ? (
-        <motion.span
-          layoutId="mobile-nav-dot"
-          className="absolute bottom-0.5 h-1 w-1 rounded-full bg-lavender-deep"
-          transition={{ duration: 0.25, ease: MOTION_EASE.standard }}
-          aria-hidden="true"
-        />
-      ) : null}
+      <span className="relative z-10 whitespace-nowrap leading-none">{label}</span>
     </button>
   );
 }

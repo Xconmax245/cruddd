@@ -56,6 +56,7 @@ All schema changes are SQL migrations in `supabase/migrations/`, applied in orde
 | File | Contents |
 | --- | --- |
 | `0001_foundation.sql` | Enums, `updated_at` trigger, Lagos date helpers, shared SQL grading functions (`crudd_norm_answer`, `crudd_grade`), random token helper |
+| `0010_typo_tolerant_grading.sql` | Owner-requested 94% typo tolerance and word-variant matching in `crudd_grade` |
 | `0002_profiles_roles.sql` | `profiles`, role helpers, sign-up trigger, guard trigger, last-admin protection, admin RPCs |
 | `0003_packs_cards_images.sql` | `packs`, `cards`, `images`, `image_masks`, limits (500 cards), owner-only RLS |
 | `0004_library_submissions_reports.sql` | `library_packs`, `library_versions`, `submissions`, `reports`, submit/review/resolve RPCs |
@@ -140,7 +141,7 @@ What the automated tests prove (BUILD_DIRECTIVE §15):
 
 - Users cannot read or change each other's private data or raise their own role (`supabase/tests/01_security.test.sql`)
 - Guests cannot reach progress, sharing or admin data (`01_security.test.sql`)
-- Grading handles case, spaces, punctuation, alternatives, `+` and `-`, and near-miss words (`tests/unit/grade.test.ts` and the SQL mirror in `02_functions.test.sql`)
+- Grading handles case, spaces, punctuation, alternatives, `+` and `-`, 94% typo tolerance, word variants like ulna/ulnar, and near-miss guards (`tests/unit/grade.test.ts` and the SQL mirror in `02_functions.test.sql`)
 - Import handles empty fields, bad lines and round-trips (`tests/unit/paste.test.ts`)
 - Scheduling works across Lagos midnight (`tests/unit/scheduling.test.ts` and `02_functions.test.sql`)
 - Syncing twice creates no duplicates (`tests/unit/sync.test.ts` with an in-memory store; `03_workflows.test.sql` against Postgres)
@@ -172,7 +173,7 @@ Supabase free projects pause after **7 days without activity**, which makes the 
 - **RLS on every table**, forced (`force row level security`), with no `anon` grants on data tables. Guests never talk to Supabase; they are device-only.
 - **Writes that need judgement go through SECURITY DEFINER RPCs** with explicit role checks: submit/approve/reject, report/resolve, challenge create/grade/revoke, admin role changes, temporary-password flag, rate limits.
 - **Server routes use the service role key only after `requireAuth`/`requireRoleAuth`**, which verify the bearer token with Supabase Auth, load the profile, and reject disabled or password-change-pending accounts.
-- **Grading is server-authoritative** for challenges (SQL `crudd_grade`) and for synced attempts whenever trusted card content exists; the TypeScript `gradeCard` mirrors the same rules for instant device feedback.
+- **Grading is server-authoritative** for challenges (SQL `crudd_grade`, updated by `0010_typo_tolerant_grading.sql`) and for synced attempts whenever trusted card content exists; the TypeScript `gradeCard` mirrors the same rules for instant device feedback.
 - **Rate limits** for sign-up, login, password change, admin reset, submissions, feedback, reports, challenges, sync and image uploads. Two layers: in-process sliding window + Postgres `crudd_rate_limit_hit` so limits hold across serverless instances. Keys are SHA-256 hashed (no raw emails/IPs stored).
 - **Uploads**: only JPG/PNG/WebP by magic-number sniffing, 1 MB hard cap at the bucket and in the route, private bucket, owner-folder-only storage policies; images referenced by any submission/library/challenge snapshot cannot be deleted.
 - **User text is rendered as plain text by the UI**; the API never returns HTML.

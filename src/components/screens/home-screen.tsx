@@ -550,7 +550,7 @@ export function HomeScreen() {
           {
             icon: CheckCircle2,
             title: "Type the answer",
-            body: "Exact match against the answer and its alternatives. Spelling counts, no guessing games.",
+            body: "Minor typos are forgiven, and alternative answers count. Symbols like + and - must match.",
           },
           {
             icon: AlertCircle,

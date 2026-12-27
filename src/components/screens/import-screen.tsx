@@ -434,7 +434,8 @@ export function ImportScreen() {
               <div>
                 <Label>Prompt for your own chatbot</Label>
                 <p className="mt-1.5 text-xs leading-5 text-ink/60">
-                  Copy this into your notes chatbot, paste your notes at the end, and bring the lines back here.
+                  Copy this into your notes chatbot, paste your notes at the end, and bring the lines back here. It asks the AI
+                  to fill the third field with any alternative accepted answers.
                 </p>
               </div>
               <div className="flex gap-2">

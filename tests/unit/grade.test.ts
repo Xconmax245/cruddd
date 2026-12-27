@@ -61,13 +61,30 @@ describe("gradeAnswer", () => {
     expect(gradeAnswer("K", "Na+", [])).toBe(false);
   });
 
-  it("never fuzzy-matches near-miss words", () => {
+  it("accepts typos when at least 94% of the answer matches", () => {
+    // 17-char answer with one substitution = 16/17 = 94.1% similarity.
+    expect(gradeAnswer("electrocardiogrom", "electrocardiogram", [])).toBe(true);
+    // 5-char answer with one edit = 80%, below the 94% cutoff.
+    expect(gradeAnswer("ileum", "ilium", [])).toBe(false);
+  });
+
+  it("accepts clear word-form variants like ulna/ulnar without accepting dangerous near-misses", () => {
+    expect(gradeAnswer("ulna", "ulnar", [])).toBe(true);
+    expect(gradeAnswer("ulnar", "ulna", [])).toBe(true);
+    expect(gradeAnswer("nephrons", "nephron", [])).toBe(true);
+    expect(gradeAnswer("nephron", "nephrons", [])).toBe(true);
     expect(gradeAnswer("ileum", "ilium", [])).toBe(false);
     expect(gradeAnswer("ilium", "ileum", [])).toBe(false);
-    expect(gradeAnswer("nephrons", "nephron", [])).toBe(false);
-    expect(gradeAnswer("nephron", "nephrons", [])).toBe(false);
+    expect(gradeAnswer("median", "medial", [])).toBe(false);
+    expect(gradeAnswer("abductor", "adductor", [])).toBe(false);
     expect(gradeAnswer("car", "card", [])).toBe(false);
     expect(gradeAnswer("meter", "metre", [])).toBe(false);
+  });
+
+  it("does not fuzz numbers or meaningful symbols", () => {
+    expect(gradeAnswer("pH 7", "pH 7.4", [])).toBe(false);
+    expect(gradeAnswer("Na", "Na+", [])).toBe(false);
+    expect(gradeAnswer("Ca2", "Ca2+", [])).toBe(false);
   });
 
   it("rejects blank answers even when the answer is blank", () => {

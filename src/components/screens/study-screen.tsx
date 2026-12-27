@@ -1216,8 +1216,8 @@ function StudyRunScreen() {
                       ) : null}
                       {!signedIn ? (
                         <p className="mt-3 text-[11px] leading-5 text-ink/45">
-                          Grading is exact: spelling and word order count. Sign in to get “I was right” overrides, confidence
-                          tracking and spaced review.
+                          Minor typos are forgiven, but meaningful symbols and word order still count. Sign in to get “I was
+                          right” overrides, confidence tracking and spaced review.
                         </p>
                       ) : null}
                     </div>
@@ -1231,7 +1231,7 @@ function StudyRunScreen() {
                     ? isLast
                       ? "Last card. Tap Finish to see how you did."
                       : "Press Enter or tap Next to keep going."
-                    : "Type the answer, then press Enter. Spelling counts."}
+                    : "Type the answer, then press Enter. Minor typos are forgiven."}
                 </p>
                 <Button type="submit" size="lg">
                   {isResult ? (isLast ? "Finish" : "Next card") : "Check answer"}

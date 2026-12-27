@@ -5,8 +5,13 @@
  *  - Normalise Unicode (NFKC), lowercase, trim, collapse spaces, unify quote
  *    marks, drop trailing ., ; : ! ?
  *  - Keep meaningful symbols such as + and -
- *  - Exact match against the answer or any alternative. No fuzzy matching:
- *    "ileum" must never match "ilium".
+ *  - Exact match against the answer or any alternative.
+ *  - Owner-requested autocorrect (2026-12-27): accept a close match when at
+ *    least 94% of the normalised text matches (Levenshtein similarity), and
+ *    accept clear single-word variants such as ulna/ulnar or nephron/nephrons.
+ *    Dangerous near-misses like "ileum"/"ilium" stay wrong; answers with
+ *    numbers or meaningful symbols (+, -, decimals) still require an exact
+ *    match.
  *
  * The same implementation runs on the client (instant feedback, offline guests)
  * and on the server (authoritative grading for challenges). The SQL migration
@@ -71,6 +76,58 @@ export function normalizeAnswer(input: string): string {
   return s.trim();
 }
 
+/** Minimum Levenshtein similarity for typo-tolerant grading. */
+export const FUZZY_MATCH_THRESHOLD = 0.94;
+
+const FUZZY_TEXT_RE = /^[a-z' ]+$/;
+const FUZZY_WORD_RE = /^[a-z]+$/;
+
+/** Levenshtein edit distance between two normalised strings. */
+function levenshteinDistance(a: string, b: string): number {
+  if (a === b) return 0;
+  if (a.length === 0) return b.length;
+  if (b.length === 0) return a.length;
+  let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
+  let current = new Array<number>(b.length + 1);
+  for (let i = 1; i <= a.length; i += 1) {
+    current[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      current[j] = Math.min(current[j - 1] + 1, previous[j] + 1, previous[j - 1] + cost);
+    }
+    [previous, current] = [current, previous];
+  }
+  return previous[b.length];
+}
+
+/**
+ * True when two normalised answers differ only by a small typo or a clear
+ * word-form variant. Symbols, numbers and punctuation are never fuzzed.
+ */
+function isCloseMatch(candidate: string, target: string): boolean {
+  if (!FUZZY_TEXT_RE.test(candidate) || !FUZZY_TEXT_RE.test(target)) return false;
+  const longer = Math.max(candidate.length, target.length);
+  if (longer === 0) return false;
+  const similarity = 1 - levenshteinDistance(candidate, target) / longer;
+  if (similarity >= FUZZY_MATCH_THRESHOLD) return true;
+  // Short medical words often differ only by an adjective/noun suffix:
+  // ulna/ulnar, nephron/nephrons. Only single words of 4+ letters, and the
+  // shorter word must form at least 75% of the longer one (so "car" stays
+  // wrong for "card" and a partial question never passes).
+  if (FUZZY_WORD_RE.test(candidate) && FUZZY_WORD_RE.test(target)) {
+    const shorter = candidate.length <= target.length ? candidate : target;
+    const longerWord = shorter === candidate ? target : candidate;
+    if (
+      shorter.length >= 4 &&
+      shorter.length * 4 >= longerWord.length * 3 &&
+      longerWord.startsWith(shorter)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Accept an answer if it exactly matches the answer or any alternative after normalisation. */
 export function gradeAnswer(typed: string, answer: string, alternatives: readonly string[] = []): boolean {
   const candidate = normalizeAnswer(typed);
@@ -79,7 +136,7 @@ export function gradeAnswer(typed: string, answer: string, alternatives: readonl
   for (const raw of accepted) {
     if (typeof raw !== "string") continue;
     const target = normalizeAnswer(raw);
-    if (target !== "" && candidate === target) return true;
+    if (target !== "" && (candidate === target || isCloseMatch(candidate, target))) return true;
   }
   return false;
 }

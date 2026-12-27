@@ -243,7 +243,7 @@ function ReadyChallenge({ view, code }: { view: ChallengeView; code: string }) {
         {settings.mode === "reverse"
           ? "Reverse mode: you’ll see the answer and type the question."
           : "You’ll see the prompt and type the answer."}{" "}
-        One attempt only. Graded exactly, no fuzzy matching, no overrides.
+        One attempt only. Minor typos are forgiven (94% match), no overrides.
       </p>
 
       <div className="mt-8 grid gap-4 sm:grid-cols-3">

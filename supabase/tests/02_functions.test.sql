@@ -2,14 +2,15 @@
 -- 02_functions.test.sql
 -- Proves the SQL side of the shared rules (BUILD_DIRECTIVE §5, §6, §15):
 --  - crudd_grade mirrors src/backend/core/grade.ts: case, spaces, punctuation,
---    quoted forms, alternatives, + and -, near-miss words, blanks
+--    quoted forms, alternatives, + and -, 94% typo tolerance, word variants,
+--    near-miss words, blanks
 --  - Lagos date helpers: Africa/Lagos midnight boundaries, leap day
 --  - limits: card field checks, 500-card cap, picture-card rules, mask boxes
 --  - attempt override RPC ("I was right") semantics
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
--- 1. Grading: exact match after normalisation; no fuzzy matching
+-- 1. Grading: exact match after normalisation, plus 94% typo tolerance
 -- ---------------------------------------------------------------------
 do $$
 begin
@@ -30,10 +31,18 @@ begin
   if public.crudd_grade('Cl', 'Cl-', array[]::text[]) then raise exception 'FAIL: Cl should not match Cl-'; end if;
   if not public.crudd_grade('k+', 'K+', array[]::text[]) then raise exception 'FAIL: K+'; end if;
 
-  -- Near-miss words never match
+  -- Typos at 94%+ similarity and clear word variants are accepted
+  if not public.crudd_grade('electrocardiogrom', 'electrocardiogram', array[]::text[]) then raise exception 'FAIL: 94% typo should match'; end if;
+  if not public.crudd_grade('ulna', 'ulnar', array[]::text[]) then raise exception 'FAIL: ulna should match ulnar'; end if;
+  if not public.crudd_grade('ulnar', 'ulna', array[]::text[]) then raise exception 'FAIL: ulnar should match ulna'; end if;
+  if not public.crudd_grade('nephrons', 'nephron', array[]::text[]) then raise exception 'FAIL: plural should match singular'; end if;
+  if not public.crudd_grade('nephron', 'nephrons', array[]::text[]) then raise exception 'FAIL: singular should match plural'; end if;
+
+  -- Dangerous near-misses and short fragments never match
   if public.crudd_grade('ileum', 'ilium', array[]::text[]) then raise exception 'FAIL: ileum matched ilium'; end if;
   if public.crudd_grade('ilium', 'ileum', array[]::text[]) then raise exception 'FAIL: ilium matched ileum'; end if;
-  if public.crudd_grade('nephrons', 'nephron', array[]::text[]) then raise exception 'FAIL: plural matched singular'; end if;
+  if public.crudd_grade('median', 'medial', array[]::text[]) then raise exception 'FAIL: median matched medial'; end if;
+  if public.crudd_grade('car', 'card', array[]::text[]) then raise exception 'FAIL: car matched card'; end if;
 
   -- Quotes unified (curly -> straight in candidate and expected)
   if not public.crudd_grade(U&'\201Ccardiac\201D output', '"cardiac" output', array[]::text[]) then raise exception 'FAIL: curly double quotes'; end if;
