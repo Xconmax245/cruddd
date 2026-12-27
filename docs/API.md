@@ -35,9 +35,16 @@ The UI should use these for instant feedback and guest mode; the server uses the
 ## Auth & profile
 
 ### `POST /api/auth/signup`
-Body: `{ name, email, password }` (password 8+). Rate-limited per IP (5/h) and email (3/h).
-`201`: `{ user: { id, email, name }, session: { access_token, refresh_token, expires_at }, needsEmailConfirmation: false }`.
+Body: `{ name, email, password, access_code }` (password 8+, valid unused admin-issued access code). Rate-limited per IP (5/h), email (3/h) and code hash.
+`201`: `{ user: { id, email, name }, session: { access_token, refresh_token, expires_at }, needsEmailConfirmation: false }`. The code is bound atomically.
+`401 INVALID_ACCESS_CODE` missing/expired/revoked/already-used code. `409 CONFLICT` email already registered.
 If the Supabase project still has email confirmation on: `201 { user: null, session: null, needsEmailConfirmation: true }` → tell the user to confirm their email.
+
+### `POST /api/auth/access-code`
+Body: `{ code, name? }`. Rate-limited per IP and code hash.
+Unused code without a name → `200 { state: "name_required" }`; with a name → creates the account (name as profile name) and binds the code: `201 { session, user, profile, must_change_password }`.
+Bound code → signs into that account: `200 { session, user, profile, must_change_password }`.
+`401 INVALID_ACCESS_CODE` invalid/expired/revoked; `403 ACCOUNT_DISABLED`.
 
 ### `POST /api/auth/login`
 Body: `{ email, password }`. Rate-limited per IP and email.
@@ -234,6 +241,11 @@ Body `{ user_id }` → issues a one-time temporary password. `201 { user_id, tem
 
 ### `GET|PATCH /api/admin/feedback` (admin)
 GET: `{ feedback: [{ id, user_id, message, status, created_at }] }`. PATCH body `{ id, status: "new" | "read" | "closed" }`.
+
+### `GET|POST|PATCH /api/admin/access-codes` (admin)
+- GET: `{ codes: [{ id, label, created_at, expires_at, revoked_at, bound_user_id, bound_name, bound_email, last_used_at }] }` (via the role-checked `crudd_admin_list_access_codes` RPC; hashes are never returned).
+- POST body `{ label?, expires_in_days?: number | null }` → creates a code. `201 { code: "XXXX-XXXX", access_code }` — the plaintext is shown **once**; only its SHA-256 hash is stored.
+- PATCH body `{ id }` → revokes a code (`revoked_at` set). `200 { access_code }`; revoking twice is idempotent.
 
 ### `POST /api/sample`
 Saves the imported sample pack into your private packs (idempotent). `201 { pack_id, pack_ref }`. `404` if no sample has been imported yet.

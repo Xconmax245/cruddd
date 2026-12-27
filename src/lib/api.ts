@@ -167,12 +167,12 @@ export const authApi = {
     return result;
   },
 
-  async signup(name: string, email: string, password: string) {
+  async signup(name: string, email: string, password: string, accessCode: string) {
     const result = await api<{
       user: { id: string; email: string | null; name: string } | null;
       session: AuthSession | null;
       needsEmailConfirmation: boolean;
-    }>("/api/auth/signup", { method: "POST", body: { name, email, password } });
+    }>("/api/auth/signup", { method: "POST", body: { name, email, password, access_code: accessCode } });
     if (result.session) saveStoredSession(result.session);
     return result;
   },
@@ -199,6 +199,18 @@ export const authApi = {
 
   async forgotPassword(email: string) {
     return api<{ ok: true; message: string }>("/api/auth/forgot-password", { method: "POST", body: { email } });
+  },
+
+  async accessCode(code: string, name?: string) {
+    const result = await api<{
+      state?: "name_required";
+      session?: AuthSession;
+      user?: SessionUser;
+      profile?: Profile;
+      must_change_password?: boolean;
+    }>("/api/auth/access-code", { method: "POST", body: { code, name } });
+    if (result.session) saveStoredSession(result.session);
+    return result;
   },
 
   async updateName(name: string) {
@@ -377,6 +389,19 @@ export interface AdminLibraryRow {
   title: string;
   course: string;
   card_count: number;
+}
+
+export interface AccessCodeListItem {
+  id: string;
+  label: string;
+  created_at: string;
+  expires_at: string | null;
+  revoked_at: string | null;
+  bound_user_id: string | null;
+  bound_name: string | null;
+  bound_email: string | null;
+  last_used_at: string | null;
+  created_by_name: string | null;
 }
 
 export interface FeedbackRow {

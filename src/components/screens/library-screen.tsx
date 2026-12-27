@@ -30,6 +30,7 @@ import {
   toast,
 } from "@/components/ui/primitives";
 import { formatShortDate, pluralize, timeAgo } from "@/lib/format";
+import { SubmitPackDialog } from "@/components/screens/submit-pack-dialog";
 
 function friendly(err: unknown): string {
   return err instanceof ApiClientError ? err.message : "Something went wrong. Please try again.";
@@ -46,6 +47,7 @@ export function LibraryScreen() {
   const [course, setCourse] = useState("all");
   const [topic, setTopic] = useState("all");
   const [tab, setTab] = useState<"browse" | "mine">("browse");
+  const [submitOpen, setSubmitOpen] = useState(false);
 
   const browse = useRemote<{ library: LibraryListItem[]; total: number }>(
     async () => {
@@ -104,26 +106,35 @@ export function LibraryScreen() {
             Approved packs from classmates. Study them directly or copy one into your own packs to edit and keep.
           </p>
         </div>
-        <div className="flex rounded-[14px] bg-surface-muted p-1" role="tablist" aria-label="Library views">
-          {(
-            [
-              { id: "browse", label: "Browse" },
-              { id: "mine", label: "My submissions" },
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
-              className={`min-h-10 rounded-[10px] px-4 text-sm transition ${
-                tab === t.id ? "bg-cloud text-ink shadow-[0_2px_8px_rgba(25,23,31,0.08)]" : "text-ink/55 hover:text-ink"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            variant="secondary"
+            onClick={() => setSubmitOpen(true)}
+            iconLeft={<Send className="h-4 w-4" aria-hidden="true" />}
+          >
+            Submit a pack
+          </Button>
+          <div className="flex rounded-[14px] bg-surface-muted p-1" role="tablist" aria-label="Library views">
+            {(
+              [
+                { id: "browse", label: "Browse" },
+                { id: "mine", label: "My submissions" },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                onClick={() => setTab(t.id)}
+                className={`min-h-10 rounded-[10px] px-4 text-sm transition ${
+                  tab === t.id ? "bg-cloud text-ink shadow-[0_2px_8px_rgba(25,23,31,0.08)]" : "text-ink/55 hover:text-ink"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -210,8 +221,10 @@ export function LibraryScreen() {
                   icon={<Library className="h-6 w-6" aria-hidden="true" />}
                   title="The library is still growing."
                   body="No approved packs yet. If you have a good pack, submit it, a reviewer will check it and publish it for the department."
-                  action="Go to my packs"
-                  onAction={() => navigate("packs")}
+                  action="Submit a pack"
+                  onAction={() => setSubmitOpen(true)}
+                  secondaryAction="Go to my packs"
+                  onSecondaryAction={() => navigate("packs")}
                 />
               </div>
             )
@@ -270,9 +283,11 @@ export function LibraryScreen() {
             <EmptyState
               icon={<Send className="h-6 w-6" aria-hidden="true" />}
               title="No submissions yet."
-              body="Open one of your packs and choose “Submit to library”. A reviewer will check every card before it goes live."
-              action="Go to my packs"
-              onAction={() => navigate("packs")}
+              body="Pick one of your packs and submit it for review. A reviewer will check every card before it goes live."
+              action="Submit a pack"
+              onAction={() => setSubmitOpen(true)}
+              secondaryAction="Go to my packs"
+              onSecondaryAction={() => navigate("packs")}
             />
           ) : (
             <ul className="intro-list space-y-3">
@@ -302,6 +317,15 @@ export function LibraryScreen() {
           )}
         </div>
       )}
+
+      <SubmitPackDialog
+        open={submitOpen}
+        onClose={() => setSubmitOpen(false)}
+        onSubmitted={() => {
+          setTab("mine");
+          mine.reload();
+        }}
+      />
     </div>
   );
 }

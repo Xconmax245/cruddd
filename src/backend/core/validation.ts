@@ -7,6 +7,7 @@ import { z } from "zod";
 import { LIMITS } from "./types";
 import { isIsoDate } from "./dates";
 import { TIMER_CUSTOM_MAX, TIMER_CUSTOM_MIN } from "./study";
+import { isValidAccessCodeFormat } from "./access-code";
 
 const uuid = z.string().uuid();
 const trimmed = (max: number, label: string) =>
@@ -30,11 +31,40 @@ export const passwordSchema = z
 
 export const nameSchema = trimmed(LIMITS.nameMax, "Name").min(2, "Name must be at least 2 characters.");
 
+export const accessCodeFieldSchema = z
+  .string({ required_error: "Access code is required.", invalid_type_error: "Access code must be text." })
+  .trim()
+  .min(1, "Enter your access code.")
+  .max(64, "Access code is too long.")
+  .refine(isValidAccessCodeFormat, "Enter the access code exactly as you received it.");
+
 export const signUpSchema = z.object({
   name: nameSchema,
   email: emailSchema,
   password: passwordSchema,
+  /** Owner-requested: sign-up needs an admin-issued access code (DECISIONS.md). */
+  access_code: accessCodeFieldSchema,
 });
+
+export const accessCodeRedeemSchema = z.object({
+  code: accessCodeFieldSchema,
+  name: nameSchema.optional(),
+});
+
+export const accessCodeCreateSchema = z
+  .object({
+    label: trimmed(80, "Label").default(""),
+    expires_in_days: z
+      .number()
+      .int("Expiry must be a whole number of days.")
+      .min(1, "Expiry must be at least 1 day.")
+      .max(365, "Expiry can be at most 365 days.")
+      .nullable()
+      .optional(),
+  })
+  .strict();
+
+export const accessCodeRevokeSchema = z.object({ id: uuid }).strict();
 
 export const loginSchema = z.object({
   email: emailSchema,

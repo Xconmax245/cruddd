@@ -11,6 +11,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Send,
   Trash2,
   Upload,
   X,
@@ -19,6 +20,7 @@ import { exportCards, PICTURE_EXCLUDED_NOTICE } from "@/backend/core/paste";
 import { useApp } from "@/lib/app-context";
 import type { LocalPack } from "@/lib/guest-store";
 import { Button, Dialog, EmptyState, Label, toast } from "@/components/ui/primitives";
+import { SubmitPackDialog } from "@/components/screens/submit-pack-dialog";
 import { formatShortDate, pluralize, timeAgo } from "@/lib/format";
 import { MOTION_EASE } from "@/lib/motion";
 
@@ -60,6 +62,7 @@ export function PacksScreen() {
   const [query, setQuery] = useState("");
   const [courseFilter, setCourseFilter] = useState<string>("all");
   const [confirmDelete, setConfirmDelete] = useState<LocalPack | null>(null);
+  const [submitPack, setSubmitPack] = useState<LocalPack | null>(null);
   const [exportedId, setExportedId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
@@ -261,6 +264,14 @@ export function PacksScreen() {
                         <Button
                           variant="ghost"
                           size="icon"
+                          ariaLabel={`Submit ${pack.title} to library`}
+                          onClick={() => setSubmitPack(pack)}
+                        >
+                          <Send className="h-4 w-4" aria-hidden="true" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
                           ariaLabel={`Edit ${pack.title}`}
                           onClick={() => navigate("create", { editPackId: pack.id })}
                         >
@@ -329,6 +340,12 @@ export function PacksScreen() {
           </Dialog>
         ) : null}
       </AnimatePresence>
+
+      <SubmitPackDialog
+        open={submitPack !== null}
+        pack={submitPack}
+        onClose={() => setSubmitPack(null)}
+      />
     </div>
   );
 }

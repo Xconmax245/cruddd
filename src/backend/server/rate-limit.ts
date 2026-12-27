@@ -26,6 +26,8 @@ export const RATE_LIMITS = {
   signUpEmail: { bucket: "signup_email", limit: 3, windowSeconds: 3600, failClosed: true },
   loginIp: { bucket: "login_ip", limit: 30, windowSeconds: 900, failClosed: true },
   loginEmail: { bucket: "login_email", limit: 8, windowSeconds: 900, failClosed: true },
+  accessCodeIp: { bucket: "access_code_ip", limit: 30, windowSeconds: 900, failClosed: true },
+  accessCodeHash: { bucket: "access_code_hash", limit: 12, windowSeconds: 900, failClosed: true },
   passwordChange: { bucket: "password_change", limit: 10, windowSeconds: 900, failClosed: true },
   adminReset: { bucket: "admin_reset", limit: 40, windowSeconds: 3600, failClosed: true },
   submission: { bucket: "submission", limit: 5, windowSeconds: 3600, failClosed: false },

@@ -32,7 +32,7 @@ begin
   if not public.crudd_grade('k+', 'K+', array[]::text[]) then raise exception 'FAIL: K+'; end if;
 
   -- Typos at 94%+ similarity and clear word variants are accepted
-  if not public.crudd_grade('electrocardiogrom', 'electrocardiogram', array[]::text[]) then raise exception 'FAIL: 94% typo should match'; end if;
+  if not public.crudd_grade('electrocardiogrom', 'electrocardiogram', array[]::text[]) then raise exception 'FAIL: 94%% typo should match'; end if;
   if not public.crudd_grade('ulna', 'ulnar', array[]::text[]) then raise exception 'FAIL: ulna should match ulnar'; end if;
   if not public.crudd_grade('ulnar', 'ulna', array[]::text[]) then raise exception 'FAIL: ulnar should match ulna'; end if;
   if not public.crudd_grade('nephrons', 'nephron', array[]::text[]) then raise exception 'FAIL: plural should match singular'; end if;

@@ -10,6 +10,7 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  Send,
   Trash2,
   Upload,
   X,
@@ -24,6 +25,7 @@ import { LIMITS } from "@/backend/core/types";
 import { useApp } from "@/lib/app-context";
 import { makeId, type LocalCard, type LocalPack } from "@/lib/guest-store";
 import { BackLink, Button, Dialog, Field, Label, Notice, toast } from "@/components/ui/primitives";
+import { SubmitPackDialog } from "@/components/screens/submit-pack-dialog";
 import { pluralize } from "@/lib/format";
 import { NumberPulse } from "@/components/motion/number-pop-in";
 import { prefersReducedMotionNow, type InputGhost } from "@/components/motion/input-dissolve";
@@ -114,6 +116,7 @@ export function CreatePackScreen() {
   const [editingCardId, setEditingCardId] = useState<string | null>(null);
   const [confirmDeleteCard, setConfirmDeleteCard] = useState<DraftCard | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [submitOpen, setSubmitOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [fieldGhosts, setFieldGhosts] = useState<Record<string, InputGhost | undefined>>({});
@@ -556,6 +559,16 @@ export function CreatePackScreen() {
           {pictureCount > 0 ? ` ${pluralize(pictureCount, "picture card")} included.` : ""}
         </p>
         <div className="flex flex-wrap gap-3">
+          {isEdit && existing ? (
+            <Button
+              variant="secondary"
+              disabled={dirty || existing.cards.length === 0}
+              onClick={() => setSubmitOpen(true)}
+              iconLeft={<Send className="h-4 w-4" aria-hidden="true" />}
+            >
+              Submit to library
+            </Button>
+          ) : null}
           <Button variant="secondary" onClick={requestCancel}>
             Cancel
           </Button>
@@ -615,6 +628,14 @@ export function CreatePackScreen() {
           </>
         }
       />
+
+      {existing ? (
+        <SubmitPackDialog
+          open={submitOpen}
+          pack={existing}
+          onClose={() => setSubmitOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

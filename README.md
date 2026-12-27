@@ -56,7 +56,6 @@ All schema changes are SQL migrations in `supabase/migrations/`, applied in orde
 | File | Contents |
 | --- | --- |
 | `0001_foundation.sql` | Enums, `updated_at` trigger, Lagos date helpers, shared SQL grading functions (`crudd_norm_answer`, `crudd_grade`), random token helper |
-| `0010_typo_tolerant_grading.sql` | Owner-requested 94% typo tolerance and word-variant matching in `crudd_grade` |
 | `0002_profiles_roles.sql` | `profiles`, role helpers, sign-up trigger, guard trigger, last-admin protection, admin RPCs |
 | `0003_packs_cards_images.sql` | `packs`, `cards`, `images`, `image_masks`, limits (500 cards), owner-only RLS |
 | `0004_library_submissions_reports.sql` | `library_packs`, `library_versions`, `submissions`, `reports`, submit/review/resolve RPCs |
@@ -65,6 +64,8 @@ All schema changes are SQL migrations in `supabase/migrations/`, applied in orde
 | `0007_exams_feedback_rate_limits_sync.sql` | `exams`, `feedback`, `rate_limits`, `sync_receipts`, `sample_contents`, exam plan RPC, rate-limit RPC, sample RPC |
 | `0008_storage.sql` | Private `images` bucket (1 MB cap, JPG/PNG/WebP only) and owner-only storage policies |
 | `0009_attempt_override_rpc.sql` | "I was right" override RPC, read-only attempts hardening |
+| `0010_typo_tolerant_grading.sql` | Owner-requested 94% typo tolerance and word-variant matching in `crudd_grade` |
+| `0011_access_codes.sql` | Owner-requested access codes: hashed codes, expiry/revocation, single-account binding, RLS lockdown, admin list RPC |
 
 **Via the Supabase CLI (recommended)**
 
@@ -95,12 +96,24 @@ update public.profiles p
 ```
 
 3. Further roles (student, reviewer, admin) are granted by an admin from the Admin → Users screen (`PATCH /api/admin/users`).
+4. Once signed in as admin, open the **user menu → Admin: access codes** (or **More → Access codes** on mobile) to generate codes for students.
 
 Safety rules enforced in SQL and in the API:
 
 - Users cannot edit their own role, disabled flag or must-change-password flag (trigger + column privilege + route checks).
 - Disabled accounts lose all server access: every API guard rejects them, every RLS policy requires an active, non-disabled profile, and disabling revokes their live sessions.
 - The last admin cannot be demoted or disabled.
+
+## 3b. Access codes (owner-requested sign-up / sign-in method)
+
+Owner override of `BUILD_DIRECTIVE` §1/§3 "no invite codes" (see `DECISIONS.md`). Admins generate single-account codes from **Admin → Access codes** (`src/components/screens/admin-access-codes-screen.tsx`, `/api/admin/access-codes`):
+
+- Each code is stored only as a SHA-256 hash; the plaintext (`XXXX-XXXX`, unambiguous alphabet) is shown **once** at creation.
+- A code can have an optional expiry (1–365 days) and can be revoked at any time.
+- **Sign up** requires a valid, unused access code together with name, email and password. The code is bound to the new account atomically.
+- **Code sign-in**: on the sign-in screen, the **Code** tab takes just the code. A bound code signs the account back in (server-issued magic-link session); an unused code asks for a name and creates the account with the code as its credential.
+- Codes are rate-limited per IP and per code hash. Disabled accounts are refused even with a valid code.
+- Clients can never read or write `access_codes` directly (forced RLS, no policies, no grants); the admin list goes through the role-checked `crudd_admin_list_access_codes` RPC.
 
 ## 4. Password reset (admin-issued temporary password)
 

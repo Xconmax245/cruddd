@@ -99,7 +99,8 @@ export type Screen =
   | "reports"
   | "admin-users"
   | "admin-library"
-  | "admin-feedback";
+  | "admin-feedback"
+  | "admin-access-codes";
 
 const STORAGE = {
   packs: "crudd.guest.packs.v1",

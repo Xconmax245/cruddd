@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Eye, EyeOff, Info, KeyRound, Mail } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Info, KeyRound, KeySquare, Mail } from "lucide-react";
 import { LIMITS } from "@/backend/core/types";
+import { isValidAccessCodeFormat } from "@/backend/core/access-code";
 import { ApiClientError, authApi } from "@/lib/api";
 import { useApp } from "@/lib/app-context";
 import { BackLink, Button, Field, Label, Notice, Segmented, Surface } from "@/components/ui/primitives";
@@ -20,27 +21,70 @@ function friendlyError(err: unknown): string {
   return "Something went wrong. Please try again.";
 }
 
+type AuthMode = "signup" | "login" | "code";
+
+interface FieldErrors {
+  name?: string;
+  email?: string;
+  password?: string;
+  accessCode?: string;
+  codeName?: string;
+}
+
+const COPY: Record<AuthMode, { heading: string; body: string; cta: string }> = {
+  signup: {
+    heading: "Join the desk.",
+    body: "Create an account to sync packs, track progress, and share with classmates. Your guest packs stay on this device until you choose to import them.",
+    cta: "Create account",
+  },
+  login: {
+    heading: "Welcome back.",
+    body: "Sign in with your email and password to pick up where you left off.",
+    cta: "Sign in",
+  },
+  code: {
+    heading: "Come in with a code.",
+    body: "Enter the access code from your department admin. New codes create your account after your name; used codes sign you straight back in without a password.",
+    cta: "Sign in with code",
+  },
+};
+
 export function AuthScreen() {
   const { navigate, goBack, params, refreshAuth } = useApp();
-  const [mode, setMode] = useState<"signup" | "login">(params.authMode ?? "signup");
+  const [mode, setMode] = useState<AuthMode>(params.authMode ?? "signup");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [accessCode, setAccessCode] = useState("");
+  const [codeName, setCodeName] = useState("");
+  const [needsCodeName, setNeedsCodeName] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<{ name?: string; email?: string; password?: string }>({});
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [forgotOpen, setForgotOpen] = useState(false);
   const [forgotEmail, setForgotEmail] = useState("");
   const [forgotStatus, setForgotStatus] = useState<string | null>(null);
   const [forgotPending, setForgotPending] = useState(false);
 
-  const validate = () => {
-    const next: { name?: string; email?: string; password?: string } = {};
-    if (mode === "signup" && name.trim().length < 2) next.name = "Tell us your name (at least 2 characters).";
-    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) next.email = "Enter a valid email address.";
-    if (password.length < LIMITS.passwordMin) next.password = `Password must be at least ${LIMITS.passwordMin} characters.`;
+  const validate = (): boolean => {
+    const next: FieldErrors = {};
+    const codeOk = Boolean(accessCode.trim()) && isValidAccessCodeFormat(accessCode.trim());
+    if (mode === "signup") {
+      if (name.trim().length < 2) next.name = "Tell us your name (at least 2 characters).";
+      if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) next.email = "Enter a valid email address.";
+      if (password.length < LIMITS.passwordMin) next.password = `Password must be at least ${LIMITS.passwordMin} characters.`;
+      if (!codeOk) next.accessCode = "Enter the access code exactly as you received it.";
+    }
+    if (mode === "login") {
+      if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) next.email = "Enter a valid email address.";
+      if (password.length === 0) next.password = "Enter your password.";
+    }
+    if (mode === "code") {
+      if (!codeOk) next.accessCode = "Enter the access code exactly as you received it.";
+      if (needsCodeName && codeName.trim().length < 2) next.codeName = "Tell us your name (at least 2 characters).";
+    }
     setFieldErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -48,12 +92,13 @@ export function AuthScreen() {
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
-    setStatus(null);
     if (!validate()) return;
+    const keepStatus = mode === "code" && needsCodeName;
+    if (!keepStatus) setStatus(null);
     setPending(true);
     try {
       if (mode === "signup") {
-        const result = await authApi.signup(name.trim(), email.trim().toLowerCase(), password);
+        const result = await authApi.signup(name.trim(), email.trim().toLowerCase(), password, accessCode.trim());
         if (result.needsEmailConfirmation || !result.session) {
           setStatus(
             "Check your email to confirm your account, then log in. (If you didn't get a message, ask your admin to confirm the account.)",
@@ -66,6 +111,24 @@ export function AuthScreen() {
         // Offer the one-time guest import (BUILD_DIRECTIVE §3): ask on the next screen.
         setPending(false);
         goBack();
+        return;
+      }
+      if (mode === "code") {
+        const result = await authApi.accessCode(accessCode.trim(), needsCodeName ? codeName.trim() : undefined);
+        if (result.state === "name_required") {
+          setNeedsCodeName(true);
+          setStatus("First time with this code? Tell us your name to create your account.");
+          setPending(false);
+          return;
+        }
+        if (!result.session) {
+          throw new Error("Could not sign in with that code.");
+        }
+        // authApi.accessCode stores the session locally.
+        await refreshAuth();
+        setPending(false);
+        if (result.must_change_password) navigate("change-password");
+        else goBack();
         return;
       }
       const result = await authApi.login(email.trim().toLowerCase(), password);
@@ -99,18 +162,7 @@ export function AuthScreen() {
     }
   };
 
-  const copy = {
-    signup: {
-      heading: "Join the desk.",
-      body: "Create an account to sync packs, track progress, and share with classmates. Your guest packs stay on this device until you choose to import them.",
-      cta: "Create account",
-    },
-    login: {
-      heading: "Welcome back.",
-      body: "Sign in with your email and password to pick up where you left off.",
-      cta: "Sign in",
-    },
-  }[mode];
+  const copy = COPY[mode];
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -168,10 +220,12 @@ export function AuthScreen() {
               setError(null);
               setStatus(null);
               setFieldErrors({});
+              setNeedsCodeName(false);
             }}
             options={[
               { value: "signup", label: "Sign up" },
               { value: "login", label: "Log in" },
+              { value: "code", label: "Code" },
             ]}
           />
 
@@ -202,54 +256,58 @@ export function AuthScreen() {
               ) : null}
             </AnimatePresence>
 
-            <Field
-              label="Email"
-              type="email"
-              inputMode="email"
-              required
-              value={email}
-              onChange={(v) => {
-                setEmail(v);
-                if (fieldErrors.email) setFieldErrors((f) => ({ ...f, email: undefined }));
-              }}
-              autoComplete="email"
-              placeholder="you@school.edu"
-              error={fieldErrors.email}
-              leadingIcon={<Mail className="h-4 w-4" />}
-            />
+            {mode !== "code" ? (
+              <>
+                <Field
+                  label="Email"
+                  type="email"
+                  inputMode="email"
+                  required
+                  value={email}
+                  onChange={(v) => {
+                    setEmail(v);
+                    if (fieldErrors.email) setFieldErrors((f) => ({ ...f, email: undefined }));
+                  }}
+                  autoComplete="email"
+                  placeholder="you@school.edu"
+                  error={fieldErrors.email}
+                  leadingIcon={<Mail className="h-4 w-4" />}
+                />
 
-            <Field
-              label="Password"
-              type={showPassword ? "text" : "password"}
-              required
-              value={password}
-              onChange={(v) => {
-                setPassword(v);
-                if (fieldErrors.password) setFieldErrors((f) => ({ ...f, password: undefined }));
-              }}
-              autoComplete={mode === "signup" ? "new-password" : "current-password"}
-              placeholder={`${LIMITS.passwordMin} characters minimum`}
-              error={fieldErrors.password}
-              leadingIcon={<KeyRound className="h-4 w-4" />}
-              trailing={
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="grid h-9 w-9 place-items-center rounded-full text-ink/45 transition hover:bg-surface-muted hover:text-ink"
-                >
-                  <motion.span
-                    key={showPassword ? "hide" : "show"}
-                    initial={{ rotate: -22, scale: 0.8, opacity: 0 }}
-                    animate={{ rotate: 0, scale: 1, opacity: 1 }}
-                    transition={{ duration: 0.24, ease: MOTION_EASE.spring }}
-                    className="inline-flex"
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
-                  </motion.span>
-                </button>
-              }
-            />
+                <Field
+                  label="Password"
+                  type={showPassword ? "text" : "password"}
+                  required
+                  value={password}
+                  onChange={(v) => {
+                    setPassword(v);
+                    if (fieldErrors.password) setFieldErrors((f) => ({ ...f, password: undefined }));
+                  }}
+                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                  placeholder={`${LIMITS.passwordMin} characters minimum`}
+                  error={fieldErrors.password}
+                  leadingIcon={<KeyRound className="h-4 w-4" />}
+                  trailing={
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      className="grid h-9 w-9 place-items-center rounded-full text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+                    >
+                      <motion.span
+                        key={showPassword ? "hide" : "show"}
+                        initial={{ rotate: -22, scale: 0.8, opacity: 0 }}
+                        animate={{ rotate: 0, scale: 1, opacity: 1 }}
+                        transition={{ duration: 0.24, ease: MOTION_EASE.spring }}
+                        className="inline-flex"
+                      >
+                        {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                      </motion.span>
+                    </button>
+                  }
+                />
+              </>
+            ) : null}
 
             {mode === "signup" ? (
               <ul className="space-y-1 text-[11px] text-ink/50">
@@ -259,32 +317,81 @@ export function AuthScreen() {
               </ul>
             ) : null}
 
+            {mode === "signup" || mode === "code" ? (
+              <Field
+                label={mode === "signup" ? "Access code" : "Access code"}
+                required
+                value={accessCode}
+                onChange={(v) => {
+                  setAccessCode(v);
+                  if (fieldErrors.accessCode) setFieldErrors((f) => ({ ...f, accessCode: undefined }));
+                }}
+                autoComplete="off"
+                placeholder="K7MQ-P9XD"
+                helper={
+                  mode === "signup"
+                    ? "Ask your department admin for an access code."
+                    : needsCodeName
+                      ? undefined
+                      : "A new code creates your account. A used code signs you back in."
+                }
+                leadingIcon={<KeySquare className="h-4 w-4" />}
+                error={fieldErrors.accessCode}
+              />
+            ) : null}
+
+            {mode === "code" && needsCodeName ? (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24, ease: MOTION_EASE.standard }}
+              >
+                <Field
+                  label="Your name"
+                  required
+                  value={codeName}
+                  onChange={(v) => {
+                    setCodeName(v);
+                    if (fieldErrors.codeName) setFieldErrors((f) => ({ ...f, codeName: undefined }));
+                  }}
+                  autoComplete="name"
+                  placeholder="e.g. Amina Bello"
+                  helper="This becomes the name on your account."
+                  error={fieldErrors.codeName}
+                />
+              </motion.div>
+            ) : null}
+
             {error ? (
               <div className="animate-crudd-shake">
                 <Notice tone="error">{error}</Notice>
               </div>
             ) : null}
-            {status ? <Notice tone="info">{status}</Notice> : null}
+            {status && !(mode === "code" && needsCodeName) ? <Notice tone="info">{status}</Notice> : null}
 
             <Button type="submit" size="lg" loading={pending} fullWidth>
-              {copy.cta}
+              {mode === "code" && needsCodeName ? "Create account" : copy.cta}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Button>
           </form>
 
           <div className="mt-5 flex items-center justify-between gap-3 text-xs">
-            <button
-              type="button"
-              onClick={() => {
-                setForgotOpen((v) => !v);
-                setForgotStatus(null);
-                setForgotEmail(email);
-              }}
-              aria-expanded={forgotOpen}
-              className="min-h-10 text-ink/55 underline decoration-ink/20 underline-offset-4 transition hover:text-ink hover:decoration-ink"
-            >
-              Forgotten your password?
-            </button>
+            {mode !== "code" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotOpen((v) => !v);
+                  setForgotStatus(null);
+                  setForgotEmail(email);
+                }}
+                aria-expanded={forgotOpen}
+                className="min-h-10 text-ink/55 underline decoration-ink/20 underline-offset-4 transition hover:text-ink hover:decoration-ink"
+              >
+                Forgotten your password?
+              </button>
+            ) : (
+              <span className="text-ink/50">No code? Ask your department admin for one.</span>
+            )}
             <span className="inline-flex items-center gap-1.5 text-ink/40">
               <Info className="h-3.5 w-3.5" aria-hidden="true" />
               Email confirmation is off in this department
@@ -292,7 +399,7 @@ export function AuthScreen() {
           </div>
 
           <AnimatePresence initial={false}>
-            {forgotOpen ? (
+            {mode !== "code" && forgotOpen ? (
               <motion.div
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: "auto" }}

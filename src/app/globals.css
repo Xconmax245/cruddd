@@ -583,7 +583,7 @@ html[data-motion="reduced"] button:not(:disabled):active {
 
 /* Editorial underline highlight used behind accented words. */
 .highlight-lime {
-  background-image: linear-gradient(transparent 62%, var(--color-lime) 62%, var(--color-lime) 92%, transparent 92%);
+  background-image: linear-gradient(transparent 0%, transparent 82%, var(--color-lime) 82%, var(--color-lime) 96%, transparent 96%);
   background-repeat: no-repeat;
   background-size: 100% 100%;
 }
@@ -591,6 +591,10 @@ html[data-motion="reduced"] button:not(:disabled):active {
 /* Draws the lime highlight in from the left when the word first appears. */
 .highlight-draw {
   animation: crudd-highlight-draw 0.72s var(--ease-reveal) 0.18s both;
+}
+
+.mobile-bottom-nav {
+  padding-bottom: max(8px, var(--safe-bottom));
 }
 
 /* Animated underline for text links and inline actions. */

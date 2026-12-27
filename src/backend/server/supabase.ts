@@ -26,6 +26,34 @@ export function getAdminClient(): SupabaseClient {
   return cachedAdmin;
 }
 
+/**
+ * Throwaway anon client for user-level auth operations. Never call
+ * signInWithPassword / signUp / verifyOtp on the shared admin client: they
+ * attach that user's session to the singleton and later admin calls would run
+ * as the user instead of service_role.
+ */
+function createAnonAuthClient() {
+  const env = getServerEnv();
+  return createClient(env.supabaseUrl, env.supabaseAnonKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { headers: { "X-Client-Info": "crudd-server-auth" } },
+  });
+}
+
+/** Verify an email + password pair on a throwaway anon client. */
+export function verifyPasswordWithAnon(email: string, password: string) {
+  return createAnonAuthClient().auth.signInWithPassword({ email, password });
+}
+
+/** Email + password sign-up on a throwaway anon client. */
+export function signUpWithAnon(email: string, password: string, name: string) {
+  return createAnonAuthClient().auth.signUp({
+    email,
+    password,
+    options: { data: { name } },
+  });
+}
+
 /** A Supabase client acting as the user identified by their access token (RLS enforced). */
 export function getUserClient(accessToken: string): SupabaseClient {
   const env = getPublicEnv();

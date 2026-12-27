@@ -9,7 +9,7 @@ import { loginSchema } from "@/backend/core/validation";
 import { ApiError, clientIp, json, readJson, route } from "@/backend/server/http";
 import { enforceRateLimit, RATE_LIMITS } from "@/backend/server/rate-limit";
 import { loadProfile } from "@/backend/server/auth";
-import { getAdminClient } from "@/backend/server/supabase";
+import { getAdminClient, verifyPasswordWithAnon } from "@/backend/server/supabase";
 
 export const POST = route(async (req: NextRequest) => {
   const { email, password } = await readJson(req, loginSchema, 8 * 1024);
@@ -18,7 +18,7 @@ export const POST = route(async (req: NextRequest) => {
   await enforceRateLimit(RATE_LIMITS.loginEmail, email);
 
   const admin = getAdminClient();
-  const { data, error } = await admin.auth.signInWithPassword({ email, password });
+  const { data, error } = await verifyPasswordWithAnon(email, password);
   if (error || !data.session || !data.user) {
     // Generic message: never reveal whether the email exists.
     throw new ApiError("UNAUTHENTICATED", "Email or password is incorrect.");

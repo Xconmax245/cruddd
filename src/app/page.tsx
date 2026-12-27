@@ -53,6 +53,7 @@ import { SettingsScreen } from "@/components/screens/settings-screen";
 import { FeedbackScreen } from "@/components/screens/feedback-screen";
 import { ChangePasswordScreen } from "@/components/screens/change-password-screen";
 import { PictureEditorScreen } from "@/components/screens/picture-editor-screen";
+import { AdminAccessCodesScreen } from "@/components/screens/admin-access-codes-screen";
 import {
   AdminFeedbackScreen,
   AdminLibraryScreen,
@@ -84,10 +85,18 @@ const SCREEN_TITLES: Partial<Record<Screen, string>> = {
   "admin-users": "Admin · users · crudd",
   "admin-library": "Admin · library · crudd",
   "admin-feedback": "Admin · feedback · crudd",
+  "admin-access-codes": "Admin · access codes · crudd",
 };
 
 /** Screens that guests cannot use (BUILD_DIRECTIVE §7, §11). */
-const SIGNED_IN_ONLY: Screen[] = ["review", "reports", "admin-users", "admin-library", "admin-feedback"];
+const SIGNED_IN_ONLY: Screen[] = [
+  "review",
+  "reports",
+  "admin-users",
+  "admin-library",
+  "admin-feedback",
+  "admin-access-codes",
+];
 
 const OFFER_KEY = "crudd.importOffer.v1";
 
@@ -568,6 +577,9 @@ export default function CruddApp() {
         return <AdminLibraryScreen />;
       case "admin-feedback":
         return <AdminFeedbackScreen />;
+      case "admin-access-codes":
+        return <AdminAccessCodesScreen />;
+
       default:
         return <HomeScreen />;
     }

@@ -15,6 +15,7 @@ import {
   Gauge,
   Home,
   ImagePlus,
+  KeySquare,
   LayoutDashboard,
   Library,
   ListChecks,
@@ -114,6 +115,7 @@ const NAV_LOCATION: Record<Screen, NavLocation> = {
   "admin-users": { desktop: null, shortcut: null, mobile: "more" },
   "admin-library": { desktop: null, shortcut: null, mobile: "more" },
   "admin-feedback": { desktop: null, shortcut: null, mobile: "more" },
+  "admin-access-codes": { desktop: null, shortcut: null, mobile: "more" },
   auth: { desktop: null, shortcut: null, mobile: null },
 };
 
@@ -261,7 +263,7 @@ function UserMenu() {
         onClick={() => navigate("auth")}
         className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border-soft bg-cloud px-3.5 text-xs text-ink/80 transition hover:border-lavender-deep hover:text-ink"
       >
-        <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+        <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
         <span className="hidden sm:inline">Sign in</span>
       </button>
     );
@@ -283,6 +285,7 @@ function UserMenu() {
     { label: "Settings", icon: Settings2, action: () => navigate("settings") },
     ...(isStaff ? [{ label: "Review queue", icon: ShieldCheck, action: () => navigate("review") }] : []),
     ...(isStaff ? [{ label: "Reports", icon: Flag, action: () => navigate("reports") }] : []),
+    ...(isAdmin ? [{ label: "Admin: access codes", icon: KeySquare, action: () => navigate("admin-access-codes") }] : []),
     ...(isAdmin ? [{ label: "Admin: users", icon: UserRound, action: () => navigate("admin-users") }] : []),
     ...(isAdmin ? [{ label: "Admin: library", icon: Library, action: () => navigate("admin-library") }] : []),
     ...(isAdmin ? [{ label: "Admin: feedback", icon: FileText, action: () => navigate("admin-feedback") }] : []),
@@ -375,7 +378,8 @@ function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () => void
     { label: "Feedback", hint: "Tell us what to fix", icon: FileText, screen: "feedback" },
     ...(isStaff ? [{ label: "Review queue", hint: "Approve or reject submissions", icon: ShieldCheck, screen: "review" as Screen }] : []),
     ...(isStaff ? [{ label: "Reports", hint: "Resolve card reports", icon: Flag, screen: "reports" as Screen }] : []),
-    ...(isAdmin ? [{ label: "Admin", hint: "Users, library and feedback", icon: LayoutDashboard, screen: "admin-users" as Screen }] : []),
+    ...(isAdmin ? [{ label: "Admin", hint: "Codes, users, library and feedback", icon: LayoutDashboard, screen: "admin-users" as Screen }] : []),
+    ...(isAdmin ? [{ label: "Access codes", hint: "Create and revoke sign-in codes", icon: KeySquare, screen: "admin-access-codes" as Screen }] : []),
   ];
 
   return (
@@ -829,7 +833,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Mobile bottom navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="shell-rise fixed inset-x-0 bottom-0 z-20 border-t border-border-soft bg-cloud/95 pb-[var(--safe-bottom)] backdrop-blur-sm lg:hidden"
+        className="mobile-bottom-nav shell-rise fixed inset-x-0 bottom-0 z-20 border-t border-border-soft bg-cloud/95 backdrop-blur-sm lg:hidden"
       >
         <div className="flex h-[68px] items-center justify-around px-2">
           {MOBILE_NAV.slice(0, 2).map(({ id, label, icon: Icon }) => (

@@ -10,8 +10,7 @@ import { changePasswordSchema } from "@/backend/core/validation";
 import { ApiError, json, readJson, route } from "@/backend/server/http";
 import { enforceRateLimit, RATE_LIMITS } from "@/backend/server/rate-limit";
 import { requireAuth } from "@/backend/server/auth";
-import { getAdminClient } from "@/backend/server/supabase";
-import { getUserClient } from "@/backend/server/supabase";
+import { getAdminClient, getUserClient, verifyPasswordWithAnon } from "@/backend/server/supabase";
 
 export const POST = route(async (req: NextRequest) => {
   const ctx = await requireAuth(req, { allowPasswordChangeRequired: true });
@@ -25,10 +24,7 @@ export const POST = route(async (req: NextRequest) => {
 
   // Verify the current password by attempting a sign-in as this user.
   const admin = getAdminClient();
-  const { error: verifyError } = await admin.auth.signInWithPassword({
-    email: ctx.user.email ?? "",
-    password: current_password,
-  });
+  const { error: verifyError } = await verifyPasswordWithAnon(ctx.user.email ?? "", current_password);
   if (verifyError) {
     throw new ApiError("FORBIDDEN", "Your current password is incorrect.");
   }

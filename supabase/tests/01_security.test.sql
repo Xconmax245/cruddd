@@ -76,7 +76,7 @@ insert into public.runs (id, user_id, pack_ref, mode, settings, started_at) valu
 do $$
 declare
   t text;
-  tables text[] := array['profiles','packs','cards','images','image_masks','library_packs','library_versions','submissions','reports','runs','attempts','review_state','exams','feedback','rate_limits','sync_receipts','sample_contents','challenges','challenge_attempts'];
+  tables text[] := array['profiles','packs','cards','images','image_masks','library_packs','library_versions','submissions','reports','runs','attempts','review_state','exams','feedback','rate_limits','sync_receipts','sample_contents','challenges','challenge_attempts','access_codes'];
 begin
   perform public.test_as('anon', null);
   foreach t in array tables loop
