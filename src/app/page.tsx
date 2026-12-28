@@ -47,7 +47,9 @@ import { StudyFlow } from "@/components/screens/study-screen";
 import { AuthScreen } from "@/components/screens/auth-screen";
 import { LibraryScreen, LibraryPackScreen } from "@/components/screens/library-screen";
 import { ChallengesScreen, ChallengeLandingScreen } from "@/components/screens/challenge-screen";
+import { LeaderboardScreen } from "@/components/screens/leaderboard-screen";
 import { MistakesScreen } from "@/components/screens/mistakes-screen";
+import { NightBeforeScreen } from "@/components/screens/night-before-screen";
 import { ProgressScreen } from "@/components/screens/progress-screen";
 import { SettingsScreen } from "@/components/screens/settings-screen";
 import { FeedbackScreen } from "@/components/screens/feedback-screen";
@@ -72,7 +74,9 @@ const SCREEN_TITLES: Partial<Record<Screen, string>> = {
   library: "Department Library · crudd",
   challenge: "Challenge · crudd",
   challenges: "Challenges · crudd",
+  leaderboard: "Leaderboard · crudd",
   mistakes: "Mistakes · crudd",
+  "night-before": "Night-before sheet · crudd",
   progress: "Progress · crudd",
   settings: "Settings · crudd",
   feedback: "Feedback · crudd",
@@ -132,10 +136,12 @@ function AuthSkeleton() {
   );
 }
 
-export default function CruddApp() {
-  const [screen, setScreenState] = useState<Screen>("library");
-  const [params, setParams] = useState<NavParams>({});
-  const [, setHistory] = useState<Array<{ screen: Screen; params: NavParams }>>([]);
+export function CruddApp({ initialChallengeCode }: { initialChallengeCode?: string } = {}) {
+  const [screen, setScreenState] = useState<Screen>(initialChallengeCode ? "challenge" : "library");
+  const [params, setParams] = useState<NavParams>(initialChallengeCode ? { challengeCode: initialChallengeCode } : {});
+  const [, setHistory] = useState<Array<{ screen: Screen; params: NavParams }>>(() =>
+    initialChallengeCode ? [{ screen: "challenge" as Screen, params: { challengeCode: initialChallengeCode } }] : [],
+  );
   const [hydrated, setHydrated] = useState(false);
 
   // Sign-in state
@@ -181,7 +187,20 @@ export default function CruddApp() {
   /* --------------------------- title per screen ----------------------- */
   useEffect(() => {
     document.title = SCREEN_TITLES[screen] ?? "crudd";
-  }, [screen]);
+    // Let the motion provider re-scan scroll-reveal targets for the new screen.
+    window.dispatchEvent(new CustomEvent("crudd:route"));
+  }, [screen, params]);
+
+  // On a shared challenge link (/challenges/<code>), leaving the challenge swaps the URL back.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.location.pathname.startsWith("/challenges/") && screen !== "challenge") {
+      window.history.replaceState(null, "", "/");
+    }
+    if (screen === "challenge" && params.challengeCode && window.location.pathname !== `/challenges/${params.challengeCode}`) {
+      window.history.replaceState(null, "", `/challenges/${params.challengeCode}`);
+    }
+  }, [screen, params.challengeCode]);
 
   /* ------------------------------ auth boot ---------------------------- */
   const refreshAuth = useCallback(async () => {
@@ -432,8 +451,9 @@ export default function CruddApp() {
       setScreenState("summary");
       window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
 
-      // Signed-in runs sync to the server (idempotent by client ids).
-      if (auth && !isLibrary) {
+      // Signed-in runs sync to the server (idempotent by client ids), including
+      // library runs so classmates' totals can aggregate class-missed stats.
+      if (auth) {
         void pushRunToServer(input).catch(() => {
           // Offline or server unavailable: the local copy above keeps history
           // intact and the local review state still drives review on this device.
@@ -554,8 +574,12 @@ export default function CruddApp() {
         return <ChallengeLandingScreen code={params.challengeCode ?? ""} />;
       case "challenges":
         return <ChallengesScreen />;
+      case "leaderboard":
+        return <LeaderboardScreen />;
       case "mistakes":
         return <MistakesScreen />;
+      case "night-before":
+        return <NightBeforeScreen />;
       case "progress":
         return <ProgressScreen focus={params.focus} />;
       case "settings":
@@ -592,7 +616,8 @@ export default function CruddApp() {
 
   // Study flow drives its own card/reveal choreography; the CSS cascade
   // would fight its layout, so only light up ordinary screens.
-  const isFocusScreen = screen === "setup" || screen === "study" || screen === "summary";
+  const isFocusScreen =
+    screen === "setup" || screen === "study" || screen === "summary" || screen === "night-before";
 
   return (
     <AppContext.Provider value={app}>
@@ -724,4 +749,8 @@ export default function CruddApp() {
       ) : null}
     </AppContext.Provider>
   );
+}
+
+export default function Page() {
+  return <CruddApp />;
 }

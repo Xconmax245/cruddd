@@ -374,7 +374,7 @@ export function ProgressScreen({ focus }: { focus?: string }) {
       ) : null}
 
       {/* ------------------------------ Overview ------------------------------ */}
-      <section id="section-overview" className="scroll-mt-24">
+      <section data-aos="fade-up" id="section-overview" className="scroll-mt-24">
         <Label>Overview</Label>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Surface className="p-5">
@@ -468,7 +468,7 @@ export function ProgressScreen({ focus }: { focus?: string }) {
       </section>
 
       {/* ------------------------------ Calendar ------------------------------ */}
-      <section id="section-calendar" className="scroll-mt-24">
+      <section data-aos="fade-up" id="section-calendar" className="scroll-mt-24">
         <Label>Streak calendar</Label>
         <p className="mt-2 max-w-xl text-xs leading-5 text-ink/55">
           A day counts when you give at least one non-blank answer. Days use Africa/Lagos time and the moment you answered.
@@ -477,7 +477,7 @@ export function ProgressScreen({ focus }: { focus?: string }) {
       </section>
 
       {/* ------------------------------ Topics ------------------------------ */}
-      <section id="section-topics" className="scroll-mt-24">
+      <section data-aos="fade-up" id="section-topics" className="scroll-mt-24">
         <Label>Weak topics</Label>
         <p className="mt-2 max-w-xl text-xs leading-5 text-ink/55">
           Accuracy over your last 20 attempts per topic. Only topics with 5 or more attempts are ranked, weakest first.
@@ -536,7 +536,7 @@ export function ProgressScreen({ focus }: { focus?: string }) {
       </section>
 
       {/* ------------------------------ History ------------------------------ */}
-      <section id="section-history" className="scroll-mt-24">
+      <section data-aos="fade-up" id="section-history" className="scroll-mt-24">
         <div className="flex items-center justify-between gap-3">
           <div>
             <Label>Session history</Label>
@@ -606,7 +606,7 @@ export function ProgressScreen({ focus }: { focus?: string }) {
       </section>
 
       {/* ------------------------------- Exams ------------------------------- */}
-      <section id="section-exams" className="scroll-mt-24">
+      <section data-aos="fade-up" id="section-exams" className="scroll-mt-24">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <Label>Exam countdown</Label>

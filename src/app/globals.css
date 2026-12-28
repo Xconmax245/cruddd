@@ -741,7 +741,74 @@ html[data-motion="reduced"] .group:hover .group-hover-wiggle {
 }
 
 @media print {
-  body {
-    background: white;
+  @page {
+    margin: 14mm;
   }
+
+  body {
+    background: white !important;
+    background-image: none !important;
+  }
+
+  .print-hidden {
+    display: none !important;
+  }
+
+  .sheet-paper {
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .sheet-item {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* AOS tuning: subtler travel than the library defaults (100px -> 22px) */
+/* and slightly longer, softer timing that matches the app's reveal.   */
+/* ------------------------------------------------------------------ */
+
+body[data-aos-easing="ease-out-cubic"] [data-aos],
+body [data-aos] {
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-aos="fade-up"] {
+  transform: translate3d(0, 26px, 0);
+}
+
+[data-aos="fade-down"] {
+  transform: translate3d(0, -18px, 0);
+}
+
+[data-aos="fade-right"] {
+  transform: translate3d(-22px, 0, 0);
+}
+
+[data-aos="fade-left"] {
+  transform: translate3d(22px, 0, 0);
+}
+
+[data-aos="zoom-in-up"] {
+  transform: translate3d(0, 22px, 0) scale(0.96);
+}
+
+[data-aos="zoom-in"] {
+  transform: scale(0.94);
+}
+
+/* Scroll progress bar at the top of the shell (framer scrollYProgress). */
+.crudd-scroll-progress {
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, var(--color-lavender-deep), var(--color-lime));
+}
+
+/* Page-level section anchors and cards get a gentle lift on hover. */
+[data-aos].rounded-\[22px\],
+[data-aos].rounded-\[24px\],
+[data-aos].rounded-\[26px\] {
+  will-change: transform, opacity;
 }

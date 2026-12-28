@@ -226,7 +226,7 @@ export function HomeScreen() {
       )}
 
       {/* --------------------------- Quick actions -------------------------- */}
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Quick actions">
+      <section data-aos="fade-up" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Quick actions">
         {[
           {
             label: "Start a study run",
@@ -289,7 +289,7 @@ export function HomeScreen() {
       </section>
 
       {/* ------------------------- Add content row ------------------------- */}
-      <section aria-label="Add cards" className="flex flex-wrap items-center gap-2">
+      <section data-aos="fade-up" data-aos-delay="60" aria-label="Add cards" className="flex flex-wrap items-center gap-2">
         <span className="mr-1 text-xs text-ink/45">Add a pack:</span>
         <Button size="sm" variant="secondary" onClick={() => navigate("import")} iconLeft={<ClipboardPaste className="h-4 w-4" />}>
           Turn notes into cards
@@ -358,7 +358,7 @@ export function HomeScreen() {
       </section>
 
       {/* ------------------------ Exam countdown + last session ----------------------- */}
-      <section className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
+      <section data-aos="fade-up" className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
         {activeExam ? (
           <div className="relative flex flex-col justify-between overflow-hidden rounded-[26px] bg-ink px-7 py-8 text-cloud sm:px-9">
             <span
@@ -509,7 +509,7 @@ export function HomeScreen() {
       </section>
 
       {/* ------------------------- Library / challenges strip ------------------------ */}
-      <section className="grid gap-4 sm:grid-cols-2">
+      <section data-aos="fade-up" className="grid gap-4 sm:grid-cols-2">
         <button
           type="button"
           onClick={() => navigate("challenges")}
@@ -542,10 +542,26 @@ export function HomeScreen() {
           </span>
           <ArrowRight className="h-4 w-4 shrink-0 text-ink/35 transition-transform duration-300 group-hover:translate-x-1 group-hover:text-ink" aria-hidden="true" />
         </button>
+        <button
+          type="button"
+          onClick={() => navigate("leaderboard")}
+          className="group flex items-center justify-between gap-4 rounded-[22px] border border-border-soft bg-cloud px-6 py-5 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-lavender-deep hover:shadow-[0_18px_36px_-24px_rgba(25,23,31,0.45)] sm:col-span-2"
+        >
+          <span>
+            <span className="flex items-center gap-2 text-sm text-ink">
+              <Trophy className="h-4 w-4 text-lavender-deep" aria-hidden="true" />
+              Leaderboard &amp; XP
+            </span>
+            <span className="mt-1 block text-xs text-ink/55">
+              {auth ? "Earn XP for signing in, finishing sessions and taking challenges." : "Sign in to earn XP and see where you rank."}
+            </span>
+          </span>
+          <ArrowRight className="h-4 w-4 shrink-0 text-ink/35 transition-transform duration-300 group-hover:translate-x-1 group-hover:text-ink" aria-hidden="true" />
+        </button>
       </section>
 
       {/* ------------------------------ How studying works ------------------------------ */}
-      <section className="grid gap-4 sm:grid-cols-3" aria-label="How studying works">
+      <section data-aos="fade-up" className="grid gap-4 sm:grid-cols-3" aria-label="How studying works">
         {[
           {
             icon: CheckCircle2,

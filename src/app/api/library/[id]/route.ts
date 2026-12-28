@@ -42,11 +42,26 @@ export const GET = route<Ctx>(async (req, ctx) => {
   throwIfError(versionError);
   if (!version) throw new ApiError("NOT_FOUND", "Library pack not found.");
 
+  const snapshot = version.snapshot as LibrarySnapshot;
+  const cardRefs = (snapshot.cards ?? []).map((c) => c.id).filter(Boolean);
+  let cardStats: Array<{
+    card_ref: string;
+    total: number;
+    wrong: number;
+    wrong_pct: number;
+    answered_by_me: boolean;
+  }> = [];
+  if (cardRefs.length > 0) {
+    const { data: statsData, error: statsError } = await supabase.rpc("crudd_library_card_stats", { p_refs: cardRefs });
+    if (!statsError && Array.isArray(statsData)) cardStats = statsData as typeof cardStats;
+  }
+
   return json({
     library_pack_id: lib.id,
     version_id: version.id,
     pack_ref: `lib:${lib.id}`,
     approved_at: version.approved_at,
-    snapshot: version.snapshot as LibrarySnapshot,
+    snapshot,
+    card_stats: cardStats,
   });
 });

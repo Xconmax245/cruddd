@@ -206,12 +206,13 @@ export function Surface({
   className = "",
   tone = "cloud",
   as: Tag = "div",
+  ...rest
 }: {
   children: ReactNode;
   className?: string;
   tone?: "cloud" | "muted" | "lilac" | "ink" | "lavender" | "dashed";
   as?: "div" | "section" | "article" | "li";
-}) {
+} & Omit<React.HTMLAttributes<HTMLElement>, "children" | "className">) {
   const tones = {
     cloud: "border border-border-soft bg-cloud",
     muted: "border border-border-soft bg-surface-muted/70",
@@ -220,7 +221,11 @@ export function Surface({
     ink: "bg-ink text-cloud",
     dashed: "border border-dashed border-ink/20 bg-cloud/60",
   } as const;
-  return <Tag className={`rounded-[22px] ${tones[tone]} ${className}`}>{children}</Tag>;
+  return (
+    <Tag className={`rounded-[22px] ${tones[tone]} ${className}`} {...rest}>
+      {children}
+    </Tag>
+  );
 }
 
 export function Pill({

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CalendarDays, Check, RotateCcw, Sparkles, Brain, ArrowRight } from "lucide-react";
+import { CalendarDays, Check, RotateCcw, Sparkles, Brain, ArrowRight, MoonStar } from "lucide-react";
 import type { MistakeRow } from "@/lib/api";
 import { useApp } from "@/lib/app-context";
 import { useRemote } from "@/lib/use-remote";
@@ -121,9 +121,18 @@ export function MistakesScreen() {
           </p>
         </div>
         {items.length > 0 ? (
-          <span className="inline-flex items-center rounded-full bg-error/12 px-3 py-1 text-[11px] text-error">
-            {pluralize(items.length, "card")} haunting you
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => navigate("night-before")}
+              iconLeft={<MoonStar className="h-4 w-4 text-lavender-deep" />}
+            >
+              Night-before sheet
+            </Button>
+            <span className="inline-flex items-center rounded-full bg-error/12 px-3 py-1 text-[11px] text-error">
+              {pluralize(items.length, "card")} haunting you
+            </span>
+          </div>
         ) : null}
       </div>
 

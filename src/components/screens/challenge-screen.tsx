@@ -45,6 +45,8 @@ import {
 } from "@/components/ui/primitives";
 import { NumberPopIn, NumberPulse } from "@/components/motion/number-pop-in";
 import { formatDuration, pluralize, timeAgo } from "@/lib/format";
+import type { ResultCardPayload } from "@/lib/result-card";
+import { ResultCardDialog } from "@/components/share/result-card-dialog";
 
 function friendly(err: unknown): string {
   return err instanceof ApiClientError ? err.message : "Something went wrong. Please try again.";
@@ -231,7 +233,7 @@ function ReadyChallenge({ view, code }: { view: ChallengeView; code: string }) {
     <div className="mx-auto max-w-3xl">
       <BackLink onClick={() => navigate("challenges")}>Back to challenges</BackLink>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-aos="fade-up" className="flex flex-wrap items-center gap-2">
         <Pill tone="lime" icon={<Swords className="h-3 w-3" />}>
           Challenge
         </Pill>
@@ -560,12 +562,40 @@ function ChallengeResult({
   isFresh: boolean;
   onBack: () => void;
 }) {
-  const { navigate } = useApp();
+  const { navigate, auth } = useApp();
   const myRow = leaderboard.find((r) => r.is_me);
   const accuracy = attempt.total > 0 ? attempt.score / attempt.total : 0;
   const FULL_CARD = cards ?? [];
 
   const [copied, setCopied] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const userName = auth?.profile.name;
+  const attemptScore = attempt.score;
+  const attemptTotal = attempt.total;
+  const attemptDuration = attempt.duration_ms;
+  const sharePayload = useMemo<ResultCardPayload>(
+    () => ({
+      name: userName?.split(/\s+/)[0],
+      title: view.title ?? "Challenge",
+      course: view.course,
+      score: attemptScore,
+      total: attemptTotal,
+      accuracy,
+      durationMs: attemptDuration,
+      message:
+        accuracy >= 0.9
+          ? "Okay, professor."
+          : accuracy >= 0.7
+            ? "You're cooking."
+            : accuracy >= 0.4
+              ? "Respectable. Mostly."
+              : "Respectfully, revise this.",
+      link: shareUrl(code),
+      linkLabel: "Challenge link",
+      eyebrow: "Challenge result",
+    }),
+    [attemptDuration, attemptScore, attemptTotal, accuracy, code, userName, view.course, view.title],
+  );
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(shareUrl(code));
@@ -611,7 +641,10 @@ function ChallengeResult({
       </div>
 
       <div className="mt-8 flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={() => void copyLink()} iconLeft={copied ? <Check className="h-4 w-4 text-success" /> : <Share2 className="h-4 w-4" />}>
+        <Button onClick={() => setShareOpen(true)} iconLeft={<Share2 className="h-4 w-4" />}>
+          Share result card
+        </Button>
+        <Button variant="secondary" onClick={() => void copyLink()} iconLeft={copied ? <Check className="h-4 w-4 text-success" /> : <Link2 className="h-4 w-4" />}>
           {copied ? "Link copied" : "Share challenge link"}
         </Button>
         <Button variant="ghost" onClick={() => navigate("challenges")}>
@@ -675,6 +708,8 @@ function ChallengeResult({
           <p className="mt-3 text-sm text-ink/55">No scores yet. Be the first.</p>
         )}
       </div>
+
+      <ResultCardDialog open={shareOpen} onClose={() => setShareOpen(false)} payload={sharePayload} />
     </div>
   );
 }
@@ -810,7 +845,7 @@ export function ChallengesScreen() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div data-aos="fade-up" className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Label>One-shot quizzes</Label>
           <h1 className="mt-4 font-display text-5xl leading-none tracking-[-0.04em] text-ink sm:text-6xl">Challenges</h1>
@@ -833,7 +868,7 @@ export function ChallengesScreen() {
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden"
           >
-            <Surface className="mt-8 p-6 sm:p-7">
+            <Surface className="mt-8 p-6 sm:p-7" data-aos="fade-up">
               {created ? (
                 <div>
                   <Label>Challenge ready</Label>
@@ -931,7 +966,7 @@ export function ChallengesScreen() {
         ) : null}
       </AnimatePresence>
 
-      <div className="mt-10">
+      <div data-aos="fade-up" className="mt-10">
         <Label>Challenges you created</Label>
         {mine.loading ? (
           <div className="mt-4">

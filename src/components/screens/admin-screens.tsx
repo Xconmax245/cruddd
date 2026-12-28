@@ -786,12 +786,14 @@ export function AdminLibraryScreen() {
       <Surface tone="muted" className="mt-10 p-5 sm:p-6">
         <div className="flex items-center gap-2">
           <FileText className="h-4 w-4 text-lavender-deep" aria-hidden="true" />
-          <Label>Import owner-supplied content</Label>
+          <Label>Import content</Label>
         </div>
         <p className="mt-2 text-xs leading-5 text-ink/60">
-          Paste a JSON content pack: <code className="rounded bg-cloud px-1.5 py-0.5">{`{ key, title, course, description, cards: [{ question, answer, alternatives, source, topic, reversible }] }`}</code>.
-          &ldquo;Sample pack&rdquo; is the owner-approved pack signed-in students can save with one tap; &ldquo;library pack&rdquo; is
-          published directly as an approved library version.
+          Paste a JSON pack:{" "}
+          <code className="rounded bg-cloud px-1.5 py-0.5">{`{ key, title, course, description, cards: [{ question, answer, alternatives, source, topic, reversible }] }`}</code>
+        </p>
+        <p className="mt-1.5 text-xs leading-5 text-ink/50">
+          Library pack goes live right away. Sample pack is the pack students can save in one tap.
         </p>
         <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Import kind">
           {(

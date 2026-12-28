@@ -13,11 +13,13 @@ import {
   Flame,
   Keyboard,
   RotateCcw,
+  Share2,
   Shuffle,
   Sparkles,
   Target,
   Timer,
   Trophy,
+  Users,
   X,
 } from "lucide-react";
 import { lagosDateOf } from "@/backend/core/dates";
@@ -61,6 +63,8 @@ import {
 import { formatDuration, pluralize, resultMessage } from "@/lib/format";
 import { MOTION_EASE } from "@/lib/motion";
 import { playCue } from "@/lib/settings";
+import type { ResultCardPayload } from "@/lib/result-card";
+import { ResultCardDialog } from "@/components/share/result-card-dialog";
 
 const MODE_COPY: Record<PackMode, { label: string; hint: string }> = {
   normal: { label: "Normal", hint: "See the question, type the answer." },
@@ -133,18 +137,23 @@ function localCardsToStudyItems(cards: LocalCard[]): StudyItem[] {
 }
 
 function libraryToStudyItems(detail: LibraryDetail): StudyItem[] {
-  return (detail.snapshot.cards ?? []).map((c) => ({
-    card_ref: c.id,
-    cardId: c.id,
-    question: c.question,
-    answer: c.answer,
-    alternatives: c.alternatives ?? [],
-    source: c.source,
-    topic: c.topic,
-    type: c.type,
-    reversible: c.reversible,
-    image_path: c.image_path,
-  }));
+  const statsByRef = new Map((detail.card_stats ?? []).map((s) => [s.card_ref, s]));
+  return (detail.snapshot.cards ?? []).map((c) => {
+    const stat = statsByRef.get(c.id);
+    return {
+      card_ref: c.id,
+      cardId: c.id,
+      question: c.question,
+      answer: c.answer,
+      alternatives: c.alternatives ?? [],
+      source: c.source,
+      topic: c.topic,
+      type: c.type,
+      reversible: c.reversible,
+      image_path: c.image_path,
+      classStats: stat && stat.total >= 5 ? { total: stat.total, wrong: stat.wrong, wrong_pct: stat.wrong_pct } : undefined,
+    };
+  });
 }
 
 function pictureCount(items: StudyItem[]): number {
@@ -1201,6 +1210,29 @@ function StudyRunScreen() {
                         </p>
                       ) : null}
 
+                      {item.classStats && item.classStats.total >= 5 ? (
+                        <motion.div
+                          initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          transition={{ duration: 0.34, ease: MOTION_EASE.spring, delay: 0.08 }}
+                          className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-lavender/55 bg-lilac-mist/60 px-3.5 py-2.5 text-xs text-ink"
+                        >
+                          <span className="inline-flex items-center gap-1.5 text-ink/80">
+                            <Users className="h-3.5 w-3.5 text-lavender-deep" aria-hidden="true" />
+                            Your class missed this
+                          </span>
+                          <span className="inline-flex items-baseline gap-1 text-ink/75">
+                            <span className="font-display text-xl leading-none text-ink">
+                              <NumberPopIn value={`${item.classStats.wrong_pct}%`} delay={0.12} />
+                            </span>
+                            got this wrong
+                          </span>
+                          <span className="ml-auto rounded-full bg-cloud/75 px-2 py-0.5 text-[10px] text-ink/50">
+                            {pluralize(item.classStats.total, "classmate")} · totals only
+                          </span>
+                        </motion.div>
+                      ) : null}
+
                       {lastAttempt.strict_correct === false && !lastAttempt.overridden && !lastAttempt.timed_out && signedIn ? (
                         <button
                           type="button"
@@ -1273,6 +1305,28 @@ function StudyRunScreen() {
 
 function SummaryScreen({ data }: { data: RunRecordInput | null }) {
   const { navigate, runs, auth, beginRun } = useApp();
+  const [shareOpen, setShareOpen] = useState(false);
+  const userName = auth?.profile.name;
+  const sharePayload = useMemo<ResultCardPayload | null>(() => {
+    if (!data) return null;
+    const attempts = data.state.attempts;
+    if (attempts.length === 0) return null;
+    const overridden = attempts.filter((a) => a.strict_correct || a.overridden).length;
+    const accuracy = overridden / attempts.length;
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    return {
+      name: userName?.split(/\s+/)[0],
+      title: data.packTitle,
+      score: overridden,
+      total: attempts.length,
+      accuracy,
+      durationMs: Math.max(0, data.finishedAtMs - data.state.startedAt),
+      message: resultMessage(accuracy, attempts.length),
+      link: `${origin}/`,
+      linkLabel: "Challenge a classmate",
+      eyebrow: "Study run",
+    };
+  }, [data, userName]);
 
   if (!data) {
     return (
@@ -1454,6 +1508,13 @@ function SummaryScreen({ data }: { data: RunRecordInput | null }) {
                         ? ` · you typed: ${a.typed}`
                         : " · left blank"}
                   </p>
+                  {it?.classStats && it.classStats.total >= 5 ? (
+                    <p className="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-full bg-lilac-mist/70 px-2.5 py-1 text-[11px] text-ink/70">
+                      <Users className="h-3 w-3 text-lavender-deep" aria-hidden="true" />
+                      Your class missed this: <span className="font-medium text-ink">{it.classStats.wrong_pct}%</span> got it wrong
+                      <span className="text-ink/45">· {pluralize(it.classStats.total, "classmate")}</span>
+                    </p>
+                  ) : null}
                 </motion.li>
               );
             })}
@@ -1482,6 +1543,15 @@ function SummaryScreen({ data }: { data: RunRecordInput | null }) {
         >
           Study again
         </Button>
+        {sharePayload ? (
+          <Button
+            variant="secondary"
+            onClick={() => setShareOpen(true)}
+            iconLeft={<Share2 className="h-4 w-4 text-lavender-deep" />}
+          >
+            Share result card
+          </Button>
+        ) : null}
         {missed.length > 0 ? (
           <Button variant="secondary" onClick={() => navigate("mistakes")}>
             Review mistakes
@@ -1499,6 +1569,8 @@ function SummaryScreen({ data }: { data: RunRecordInput | null }) {
           across devices.
         </p>
       ) : null}
+
+      <ResultCardDialog open={shareOpen} onClose={() => setShareOpen(false)} payload={sharePayload} />
     </div>
   );
 }

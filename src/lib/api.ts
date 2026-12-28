@@ -178,7 +178,12 @@ export const authApi = {
   },
 
   async me() {
-    return api<{ user: SessionUser; profile: Profile; must_change_password: boolean }>("/api/auth/me");
+    return api<{
+      user: SessionUser;
+      profile: Profile;
+      must_change_password: boolean;
+      sign_in?: { recorded: boolean; day: string; days: number } | null;
+    }>("/api/auth/me");
   },
 
   async changePassword(currentPassword: string, newPassword: string) {
@@ -247,6 +252,16 @@ export interface LibraryCard {
   image_path: string | null;
 }
 
+export interface LibraryCardStat {
+  card_ref: string;
+  /** Distinct people who have answered this card (first attempt each). */
+  total: number;
+  wrong: number;
+  wrong_pct: number;
+  /** True when the signed-in caller has already answered this card. */
+  answered_by_me: boolean;
+}
+
 export interface LibraryDetail {
   library_pack_id: string;
   version_id: string;
@@ -257,6 +272,8 @@ export interface LibraryDetail {
     pack: { title: string; course: string; description: string };
     cards: LibraryCard[];
   };
+  /** Totals only, for cards with at least 5 distinct answers. */
+  card_stats?: LibraryCardStat[];
 }
 
 export interface SubmissionRow {
@@ -303,6 +320,26 @@ export interface HistoryRun {
   started_at: string;
   finished_at: string | null;
   completed: boolean;
+}
+
+export interface NightBeforeCard {
+  card_ref: string;
+  question: string;
+  answer: string;
+  alternatives: string[];
+  source: string;
+  topic: string;
+  typed: string | null;
+  last_miss_at: string | null;
+  due_on: string | null;
+  stage: number | null;
+}
+
+export interface NightBeforeSheet {
+  generated_at: string;
+  name: string;
+  sure_wrong: NightBeforeCard[];
+  mistakes: NightBeforeCard[];
 }
 
 export interface MistakeRow {
@@ -483,4 +520,59 @@ export interface ChallengeAttemptResponse {
     source: string;
   }>;
   leaderboard: LeaderboardRow[];
+}
+
+/* ------------------------------------------------------------------ */
+/* Leaderboard + XP                                                     */
+/* ------------------------------------------------------------------ */
+
+export interface XpBreakdownView {
+  signInXp: number;
+  signInDays: number;
+  signInStreak: number;
+  longestSignInStreak: number;
+  studySessionXp: number;
+  completedSessions: number;
+  answerXp: number;
+  strictCorrect: number;
+  overrideCorrect: number;
+  challengeXp: number;
+  challengeAttempts: number;
+  challengeCorrect: number;
+  createdXp: number;
+  challengesCreated: number;
+  packXp: number;
+  packsCreated: number;
+  libraryXp: number;
+  libraryApproved: number;
+}
+
+export interface LeaderboardEntryView {
+  rank: number;
+  user_id: string;
+  name: string;
+  is_me: boolean;
+  xp: number;
+  level: number;
+  level_title: string;
+  level_progress: number;
+  level_floor: number;
+  level_next: number;
+  breakdown: XpBreakdownView;
+  last_active_at: string | null;
+}
+
+export interface LeaderboardResponse {
+  leaderboard: {
+    today: string;
+    rows: LeaderboardEntryView[];
+    me: LeaderboardEntryView | null;
+    total_players: number;
+    total_xp: number;
+  };
+  rules: Record<string, number>;
+}
+
+export interface CheckInResponse extends LeaderboardResponse {
+  sign_in: { recorded: boolean; day: string; days: number } | null;
 }

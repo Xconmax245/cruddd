@@ -86,7 +86,7 @@ export function SettingsScreen() {
       </p>
 
       {/* ---------------------------- Account ---------------------------- */}
-      <section className="mt-10">
+      <section data-aos="fade-up" className="mt-10">
         <div className="flex items-center gap-2">
           <UserRound className="h-4 w-4 text-lavender-deep" aria-hidden="true" />
           <Label>Account</Label>
@@ -162,7 +162,7 @@ export function SettingsScreen() {
       </section>
 
       {/* --------------------------- Sound & motion --------------------------- */}
-      <section className="mt-10">
+      <section data-aos="fade-up" className="mt-10">
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-lavender-deep" aria-hidden="true" />
           <Label>Study feel</Label>
@@ -245,7 +245,7 @@ export function SettingsScreen() {
       </section>
 
       {/* ------------------------------- Install ------------------------------- */}
-      <section className="mt-10">
+      <section data-aos="fade-up" className="mt-10">
         <div className="flex items-center gap-2">
           <Smartphone className="h-4 w-4 text-lavender-deep" aria-hidden="true" />
           <Label>Install</Label>
@@ -274,7 +274,7 @@ export function SettingsScreen() {
       </section>
 
       {/* ------------------------------- More ------------------------------- */}
-      <section className="mt-10">
+      <section data-aos="fade-up" className="mt-10">
         <div className="flex items-center gap-2">
           <Settings2 className="h-4 w-4 text-lavender-deep" aria-hidden="true" />
           <Label>More</Label>
@@ -316,7 +316,7 @@ export function SettingsScreen() {
         </div>
       </section>
 
-      <section className="mt-10 rounded-[22px] border border-border-soft bg-surface-muted/50 px-5 py-4 text-[11px] leading-5 text-ink/50">
+      <section data-aos="fade-up" className="mt-10 rounded-[22px] border border-border-soft bg-surface-muted/50 px-5 py-4 text-[11px] leading-5 text-ink/50">
         <p className="uppercase tracking-[0.16em] text-ink/40">About</p>
         <p className="mt-2">
           CRUDD is an active-recall flashcard app for Imperviax Department students. Data status:{" "}

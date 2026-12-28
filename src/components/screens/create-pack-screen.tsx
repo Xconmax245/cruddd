@@ -286,7 +286,7 @@ export function CreatePackScreen() {
       </p>
 
       {/* Pack details */}
-      <section className="mt-8 grid gap-4 rounded-[24px] border border-border-soft bg-cloud p-5 sm:grid-cols-2 sm:p-7">
+      <section data-aos="fade-up" className="mt-8 grid gap-4 rounded-[24px] border border-border-soft bg-cloud p-5 sm:grid-cols-2 sm:p-7">
         <div className="sm:col-span-2">
           <Field
             label="Pack title"
@@ -325,7 +325,7 @@ export function CreatePackScreen() {
       </section>
 
       {/* Card composer */}
-      <section id="card-form" className="mt-5 scroll-mt-24 rounded-[24px] border border-border-soft bg-cloud p-5 sm:p-7">
+      <section data-aos="fade-up" id="card-form" className="mt-5 scroll-mt-24 rounded-[24px] border border-border-soft bg-cloud p-5 sm:p-7">
         <div className="flex items-center justify-between gap-4">
           <div>
             <Label>{editingCardId ? "Edit card" : "Add a card"}</Label>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useScroll, useSpring } from "motion/react";
 import Image from "next/image";
 import {
   AlertCircle,
@@ -29,6 +29,7 @@ import {
   ShieldCheck,
   Sun,
   Swords,
+  Trophy,
   Upload,
   UserRound,
   Wifi,
@@ -57,6 +58,7 @@ const DESKTOP_NAV: Array<{ id: Screen; label: string; icon: typeof Home }> = [
   { id: "library", label: "Library", icon: BookOpen },
   { id: "mistakes", label: "Mistakes", icon: AlertCircle },
   { id: "progress", label: "Progress", icon: Gauge },
+  { id: "leaderboard", label: "Leaderboard", icon: Trophy },
   { id: "settings", label: "Settings", icon: Settings2 },
 ];
 
@@ -98,8 +100,8 @@ function BrandLogo({ size = 36 }: { size?: number }) {
   );
 }
 
-type MainNavId = "home" | "setup" | "packs" | "library" | "mistakes" | "progress" | "settings";
-type ShortcutId = "import" | "challenges" | "feedback";
+type MainNavId = "home" | "setup" | "packs" | "library" | "mistakes" | "progress" | "leaderboard" | "settings";
+type ShortcutId = "import" | "challenges" | "leaderboard" | "feedback";
 type MobileNavId = "home" | "packs" | "library" | "progress" | "more";
 type AdminNavId = "admin-overview" | "admin-users" | "admin-access-codes" | "admin-library" | "admin-feedback" | "review" | "reports";
 
@@ -128,7 +130,9 @@ const NAV_LOCATION: Record<Screen, NavLocation> = {
   picture: { desktop: "packs", shortcut: null, mobile: "packs" },
   library: { desktop: "library", shortcut: null, mobile: "library" },
   mistakes: { desktop: "mistakes", shortcut: null, mobile: "more" },
+  "night-before": { desktop: "mistakes", shortcut: null, mobile: "more" },
   progress: { desktop: "progress", shortcut: null, mobile: "progress" },
+  leaderboard: { desktop: "leaderboard", shortcut: null, mobile: "more" },
   settings: { desktop: "settings", shortcut: null, mobile: "more" },
   "change-password": { desktop: "settings", shortcut: null, mobile: "more" },
   import: { desktop: null, shortcut: "import", mobile: "packs" },
@@ -334,6 +338,7 @@ function UserMenu() {
   const items: Array<{ label: string; icon: typeof Home; action: () => void }> = [
     { label: "My packs", icon: ListChecks, action: () => navigate("packs") },
     { label: "Challenges", icon: Swords, action: () => navigate("challenges") },
+    { label: "Leaderboard", icon: Trophy, action: () => navigate("leaderboard") },
     { label: "Settings", icon: Settings2, action: () => navigate("settings") },
     ...(isStaff && !isAdmin ? [{ label: "Review queue", icon: ShieldCheck, action: () => navigate("review") }] : []),
     ...(isStaff && !isAdmin ? [{ label: "Reports", icon: Flag, action: () => navigate("reports") }] : []),
@@ -433,6 +438,7 @@ function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () => void
   const items: Array<{ label: string; hint: string; icon: typeof Home; screen: Screen }> = [
     { label: "Study", hint: "Pick a pack and start", icon: Brain, screen: "setup" },
     { label: "Mistakes", hint: "Your personal mistake deck", icon: AlertCircle, screen: "mistakes" },
+    { label: "Leaderboard", hint: "XP, levels and class ranking", icon: Trophy, screen: "leaderboard" },
     { label: "Challenges", hint: "Duel a classmate with a link", icon: Swords, screen: "challenges" },
     { label: "Settings", hint: "Sound, motion, account", icon: Settings2, screen: "settings" },
     { label: "Feedback", hint: "Tell us what to fix", icon: FileText, screen: "feedback" },
@@ -665,6 +671,19 @@ function InstallButton() {
 /* Shell                                                               */
 /* ------------------------------------------------------------------ */
 
+/** Thin scroll progress bar shown along the top of the shell while a page scrolls. */
+function ScrollProgressBar() {
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 140, damping: 26, restDelta: 0.001 });
+  return (
+    <motion.div
+      aria-hidden="true"
+      style={{ scaleX }}
+      className="crudd-scroll-progress pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px]"
+    />
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { screen, navigate, online, auth, activeRun } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -686,6 +705,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
     navigate(next);
   };
+
+  if (screen === "night-before") {
+    // The night-before sheet is a clean page meant to be screenshotted or
+    // printed: no app chrome, no nav, the screen owns its own tiny toolbar.
+    return <div className="min-h-dvh bg-[#EFEBF8]">{children}</div>;
+  }
 
   if (isFocusScreen(screen)) {
     // Study and summary: calm, distraction-free chrome with a minimal top bar.
@@ -742,6 +767,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-dvh bg-transparent">
+      <ScrollProgressBar />
       <div className="mx-auto flex min-h-dvh max-w-[1440px]">
         {/* Desktop sidebar */}
         <aside className="shell-intro sticky top-0 hidden h-dvh w-[236px] shrink-0 flex-col border-r border-border-soft bg-cloud/80 backdrop-blur-sm lg:flex">
@@ -809,6 +835,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="intro-list order-5 mt-3 space-y-0.5" role="navigation" aria-label="Shortcuts">
             {[
               { id: "import" as ShortcutId, label: "Notes to cards", icon: Upload, screen: "import" as Screen },
+              { id: "leaderboard" as ShortcutId, label: "Leaderboard", icon: Trophy, screen: "leaderboard" as Screen },
               { id: "challenges" as ShortcutId, label: "Challenges", icon: Swords, screen: "challenges" as Screen },
               { id: "feedback" as ShortcutId, label: "Feedback", icon: FileText, screen: "feedback" as Screen },
             ].map((item) => {

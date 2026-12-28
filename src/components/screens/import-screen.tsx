@@ -261,7 +261,7 @@ export function ImportScreen() {
         </p>
 
         {showGuide ? (
-          <section className="mt-6 rounded-[22px] border border-lavender-deep/30 bg-lilac-mist/50 p-5">
+          <section data-aos="fade-up" className="mt-6 rounded-[22px] border border-lavender-deep/30 bg-lilac-mist/50 p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <Label>How it works</Label>
@@ -328,7 +328,7 @@ export function ImportScreen() {
         </div>
 
         {promptCopied ? (
-          <section className="mt-5 rounded-[22px] border border-border-soft bg-cloud p-5">
+          <section data-aos="fade-up" data-aos-delay="60" className="mt-5 rounded-[22px] border border-border-soft bg-cloud p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm text-ink">Copied. Open your AI app, paste, and attach your notes.</p>
@@ -385,7 +385,7 @@ export function ImportScreen() {
         ) : null}
 
         {fallbackOpen ? (
-          <section className="mt-5 rounded-[22px] border border-border-soft bg-cloud p-5">
+          <section data-aos="fade-up" data-aos-delay="60" className="mt-5 rounded-[22px] border border-border-soft bg-cloud p-5">
             <label htmlFor="paste-cards-text" className="text-sm text-ink">
               Paste your cards here
             </label>
@@ -577,7 +577,7 @@ export function ImportScreen() {
         })}
       </ul>
 
-      <section className="mt-6 rounded-[24px] border border-border-soft bg-cloud p-5 sm:p-6">
+      <section data-aos="fade-up" className="mt-6 rounded-[24px] border border-border-soft bg-cloud p-5 sm:p-6">
         <Label>Save this pack</Label>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">

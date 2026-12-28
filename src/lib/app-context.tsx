@@ -49,6 +49,8 @@ export interface StudyItem extends RunItem {
   highlightMaskId?: string;
   boxIndex?: number;
   boxCount?: number;
+  /** Library cards: class-wide totals once at least 5 people have answered. */
+  classStats?: { total: number; wrong: number; wrong_pct: number };
 }
 
 export interface ActiveRun {

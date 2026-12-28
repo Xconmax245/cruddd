@@ -11,6 +11,7 @@ import {
   Search,
   Send,
   Sparkles,
+  Users,
 } from "lucide-react";
 import { api, ApiClientError, type LibraryDetail, type LibraryListItem, type SubmissionRow } from "@/lib/api";
 import { useApp } from "@/lib/app-context";
@@ -395,6 +396,7 @@ export function LibraryPackScreen({ libraryId }: { libraryId: string }) {
   const cards = data.snapshot.cards ?? [];
   const textCount = cards.filter((c) => c.type === "text").length;
   const reversibleCount = cards.filter((c) => c.reversible).length;
+  const statsByCard = new Map((data.card_stats ?? []).map((s) => [s.card_ref, s]));
 
   const handleStudy = () => {
     navigate("setup", { packId: `lib:${data.library_pack_id}` });
@@ -439,7 +441,9 @@ export function LibraryPackScreen({ libraryId }: { libraryId: string }) {
           <div className="mt-8">
             <Label>Card preview ({cards.length})</Label>
             <ol className="intro-list mt-4 space-y-3">
-              {cards.map((card, index) => (
+              {cards.map((card, index) => {
+                const stat = statsByCard.get(card.id);
+                return (
                 <li key={card.id} className="rounded-2xl border border-border-soft bg-cloud p-4 sm:p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-start gap-3">
@@ -460,6 +464,13 @@ export function LibraryPackScreen({ libraryId }: { libraryId: string }) {
                           {card.source ? <Pill tone="outline">{card.source}</Pill> : null}
                           {card.reversible ? <Pill tone="lilac">Reversible</Pill> : null}
                         </div>
+                        {stat && stat.answered_by_me && stat.total >= 5 ? (
+                          <div className="mt-2.5 inline-flex flex-wrap items-center gap-1.5 rounded-full border border-lavender/50 bg-lilac-mist/55 px-2.5 py-1 text-[11px] text-ink/70">
+                            <Users className="h-3 w-3 text-lavender-deep" aria-hidden="true" />
+                            Your class missed this: <span className="font-medium text-ink">{stat.wrong_pct}%</span> got it wrong
+                            <span className="text-ink/45">· {pluralize(stat.total, "classmate")}</span>
+                          </div>
+                        ) : null}
                       </div>
                     </div>
                     <button
@@ -473,7 +484,8 @@ export function LibraryPackScreen({ libraryId }: { libraryId: string }) {
                     </button>
                   </div>
                 </li>
-              ))}
+                );
+              })}
             </ol>
           </div>
         </div>
