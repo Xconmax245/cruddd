@@ -61,6 +61,21 @@ const MOBILE_NAV: Array<{ id: Screen; label: string; icon: typeof Home }> = [
   { id: "progress", label: "Progress", icon: Gauge },
 ];
 
+const DESKTOP_ADMIN: Array<{ id: Screen; label: string; icon: typeof Home }> = [
+  { id: "admin-overview", label: "Overview", icon: LayoutDashboard },
+  { id: "admin-access-codes", label: "Access codes", icon: KeySquare },
+  { id: "admin-users", label: "People", icon: UserRound },
+  { id: "admin-library", label: "Library", icon: Library },
+  { id: "admin-feedback", label: "Feedback", icon: FileText },
+  { id: "review", label: "Review queue", icon: ShieldCheck },
+  { id: "reports", label: "Reports", icon: Flag },
+];
+
+const DESKTOP_MODERATION: Array<{ id: Screen; label: string; icon: typeof Home }> = [
+  { id: "review", label: "Review queue", icon: ShieldCheck },
+  { id: "reports", label: "Reports", icon: Flag },
+];
+
 const BRAND_LOGO_SRC = "/icons/icon-512.png";
 
 function BrandLogo({ size = 36 }: { size?: number }) {
@@ -79,6 +94,7 @@ function BrandLogo({ size = 36 }: { size?: number }) {
 type MainNavId = "home" | "setup" | "packs" | "library" | "mistakes" | "progress" | "settings";
 type ShortcutId = "import" | "challenges" | "feedback";
 type MobileNavId = "home" | "packs" | "library" | "progress" | "more";
+type AdminNavId = "admin-overview" | "admin-users" | "admin-access-codes" | "admin-library" | "admin-feedback" | "review" | "reports";
 
 interface NavLocation {
   /** Highlighted item in the desktop Study desk nav, if any. */
@@ -87,6 +103,8 @@ interface NavLocation {
   shortcut: ShortcutId | null;
   /** Highlighted item in the mobile bottom bar ("more" = the More sheet). */
   mobile: MobileNavId | null;
+  /** Highlighted item in the desktop admin/moderation section, if any. */
+  admin?: AdminNavId | null;
 }
 
 /**
@@ -110,12 +128,13 @@ const NAV_LOCATION: Record<Screen, NavLocation> = {
   challenges: { desktop: null, shortcut: "challenges", mobile: "more" },
   challenge: { desktop: null, shortcut: "challenges", mobile: "more" },
   feedback: { desktop: null, shortcut: "feedback", mobile: "more" },
-  review: { desktop: null, shortcut: null, mobile: "more" },
-  reports: { desktop: null, shortcut: null, mobile: "more" },
-  "admin-users": { desktop: null, shortcut: null, mobile: "more" },
-  "admin-library": { desktop: null, shortcut: null, mobile: "more" },
-  "admin-feedback": { desktop: null, shortcut: null, mobile: "more" },
-  "admin-access-codes": { desktop: null, shortcut: null, mobile: "more" },
+  review: { desktop: null, shortcut: null, mobile: "more", admin: "review" },
+  reports: { desktop: null, shortcut: null, mobile: "more", admin: "reports" },
+  "admin-overview": { desktop: null, shortcut: null, mobile: "more", admin: "admin-overview" },
+  "admin-users": { desktop: null, shortcut: null, mobile: "more", admin: "admin-users" },
+  "admin-library": { desktop: null, shortcut: null, mobile: "more", admin: "admin-library" },
+  "admin-feedback": { desktop: null, shortcut: null, mobile: "more", admin: "admin-feedback" },
+  "admin-access-codes": { desktop: null, shortcut: null, mobile: "more", admin: "admin-access-codes" },
   auth: { desktop: null, shortcut: null, mobile: null },
 };
 
@@ -283,12 +302,9 @@ function UserMenu() {
     { label: "My packs", icon: ListChecks, action: () => navigate("packs") },
     { label: "Challenges", icon: Swords, action: () => navigate("challenges") },
     { label: "Settings", icon: Settings2, action: () => navigate("settings") },
-    ...(isStaff ? [{ label: "Review queue", icon: ShieldCheck, action: () => navigate("review") }] : []),
-    ...(isStaff ? [{ label: "Reports", icon: Flag, action: () => navigate("reports") }] : []),
-    ...(isAdmin ? [{ label: "Admin: access codes", icon: KeySquare, action: () => navigate("admin-access-codes") }] : []),
-    ...(isAdmin ? [{ label: "Admin: users", icon: UserRound, action: () => navigate("admin-users") }] : []),
-    ...(isAdmin ? [{ label: "Admin: library", icon: Library, action: () => navigate("admin-library") }] : []),
-    ...(isAdmin ? [{ label: "Admin: feedback", icon: FileText, action: () => navigate("admin-feedback") }] : []),
+    ...(isStaff && !isAdmin ? [{ label: "Review queue", icon: ShieldCheck, action: () => navigate("review") }] : []),
+    ...(isStaff && !isAdmin ? [{ label: "Reports", icon: Flag, action: () => navigate("reports") }] : []),
+    ...(isAdmin ? [{ label: "Admin console", icon: LayoutDashboard, action: () => navigate("admin-overview") }] : []),
   ];
 
   return (
@@ -376,10 +392,22 @@ function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () => void
     { label: "Challenges", hint: "Duel a classmate with a link", icon: Swords, screen: "challenges" },
     { label: "Settings", hint: "Sound, motion, account", icon: Settings2, screen: "settings" },
     { label: "Feedback", hint: "Tell us what to fix", icon: FileText, screen: "feedback" },
-    ...(isStaff ? [{ label: "Review queue", hint: "Approve or reject submissions", icon: ShieldCheck, screen: "review" as Screen }] : []),
-    ...(isStaff ? [{ label: "Reports", hint: "Resolve card reports", icon: Flag, screen: "reports" as Screen }] : []),
-    ...(isAdmin ? [{ label: "Admin", hint: "Codes, users, library and feedback", icon: LayoutDashboard, screen: "admin-users" as Screen }] : []),
-    ...(isAdmin ? [{ label: "Access codes", hint: "Create and revoke sign-in codes", icon: KeySquare, screen: "admin-access-codes" as Screen }] : []),
+    ...(isStaff && !isAdmin
+      ? [{ label: "Review queue", hint: "Approve or reject submissions", icon: ShieldCheck, screen: "review" as Screen }]
+      : []),
+    ...(isStaff && !isAdmin
+      ? [{ label: "Reports", hint: "Resolve card reports", icon: Flag, screen: "reports" as Screen }]
+      : []),
+    ...(isAdmin
+      ? [
+          {
+            label: "Admin console",
+            hint: "People, codes, library and moderation",
+            icon: LayoutDashboard,
+            screen: "admin-overview" as Screen,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -401,7 +429,7 @@ function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () => void
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ duration: 0.34, ease: MOTION_EASE.standard }}
-            className="absolute inset-x-0 bottom-0 rounded-t-[28px] border-t border-border-soft bg-cloud px-5 pb-[calc(1.5rem+var(--safe-bottom))] pt-3"
+            className="absolute inset-x-0 bottom-0 max-h-[84dvh] overflow-y-auto overscroll-contain rounded-t-[28px] border-t border-border-soft bg-cloud px-5 pb-[calc(1.5rem+var(--safe-bottom))] pt-3"
           >
             <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-ink/15" aria-hidden="true" />
             <div className="mb-3 flex items-center justify-between">
@@ -584,6 +612,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [confirmLeave, setConfirmLeave] = useState(false);
   const navLocation = NAV_LOCATION[screen] ?? { desktop: null, shortcut: null, mobile: null };
   const isMobileMore = navLocation.mobile === "more";
+  const isAdmin = auth?.profile.role === "admin";
+  const isStaff = auth?.profile.role === "reviewer" || isAdmin;
 
   const onPlus = useCallback(
     (target: "create" | "import" | "picture") => () => navigate(target),
@@ -646,7 +676,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh bg-transparent">
       <div className="mx-auto flex min-h-dvh max-w-[1440px]">
         {/* Desktop sidebar */}
-        <aside className="shell-intro sticky top-0 hidden h-dvh w-[236px] shrink-0 flex-col border-r border-border-soft bg-cloud/80 px-5 py-7 backdrop-blur-sm lg:flex">
+        <aside className="shell-intro sticky top-0 hidden h-dvh w-[236px] shrink-0 flex-col border-r border-border-soft bg-cloud/80 backdrop-blur-sm lg:flex">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-7 [scrollbar-color:var(--color-border-soft)_transparent] [scrollbar-width:thin]">
           <button
             type="button"
             onClick={() => goTo("home")}
@@ -704,10 +735,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             })}
           </nav>
 
-          <div className="mt-7 px-2">
+          <div className="order-5 mt-7 px-2">
             <Label>More</Label>
           </div>
-          <div className="intro-list mt-3 space-y-0.5" role="navigation" aria-label="Shortcuts">
+          <div className="intro-list order-5 mt-3 space-y-0.5" role="navigation" aria-label="Shortcuts">
             {[
               { id: "import" as ShortcutId, label: "Notes to cards", icon: Upload, screen: "import" as Screen },
               { id: "challenges" as ShortcutId, label: "Challenges", icon: Swords, screen: "challenges" as Screen },
@@ -749,7 +780,91 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             })}
           </div>
 
-          <div className="mt-auto space-y-2.5 pt-6">
+          {isAdmin ? (
+            <div className="order-4">
+              <div className="mt-7 flex items-center justify-between px-2">
+                <Label>Admin console</Label>
+                <span className="rounded-full bg-lime px-1.5 py-0.5 text-[9px] uppercase tracking-[0.1em] text-ink">Admin</span>
+              </div>
+              <div className="intro-list mt-3 space-y-0.5" role="navigation" aria-label="Admin console">
+                {DESKTOP_ADMIN.map((item) => {
+                  const active = navLocation.admin === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => goTo(item.id)}
+                      aria-current={active ? "page" : undefined}
+                      className={`group relative flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-[13px] transition-colors ${
+                        active ? "text-ink" : "text-ink/50 hover:bg-surface-muted hover:text-ink"
+                      }`}
+                    >
+                      {active ? (
+                        <motion.span
+                          layoutId="admin-active-pill"
+                          className="absolute inset-0 rounded-xl bg-lilac-mist"
+                          transition={{ duration: 0.3, ease: MOTION_EASE.standard }}
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                      {active ? (
+                        <span
+                          className="absolute left-0 top-1/2 h-4 w-1 -translate-y-1/2 rounded-full bg-lavender-deep"
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                      <item.icon
+                        className="relative h-4 w-4 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-110"
+                        strokeWidth={1.8}
+                        aria-hidden="true"
+                      />
+                      <span className="relative">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : isStaff ? (
+            <div className="order-4">
+              <div className="mt-7 px-2">
+                <Label>Moderation</Label>
+              </div>
+              <div className="intro-list mt-3 space-y-0.5" role="navigation" aria-label="Moderation">
+                {DESKTOP_MODERATION.map((item) => {
+                  const active = navLocation.admin === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => goTo(item.id)}
+                      aria-current={active ? "page" : undefined}
+                      className={`group relative flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-[13px] transition-colors ${
+                        active ? "text-ink" : "text-ink/50 hover:bg-surface-muted hover:text-ink"
+                      }`}
+                    >
+                      {active ? (
+                        <motion.span
+                          layoutId="admin-active-pill"
+                          className="absolute inset-0 rounded-xl bg-lilac-mist"
+                          transition={{ duration: 0.3, ease: MOTION_EASE.standard }}
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                      <item.icon
+                        className="relative h-4 w-4 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-110"
+                        strokeWidth={1.8}
+                        aria-hidden="true"
+                      />
+                      <span className="relative">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+          </div>
+
+          <div className="shrink-0 space-y-2.5 border-t border-border-soft px-5 py-4">
             <div className="flex items-center gap-2.5 rounded-xl border border-border-soft bg-surface-muted/60 px-3 py-2.5 text-[11px] leading-4 text-ink/65">
               <span
                 className={`h-2 w-2 shrink-0 rounded-full ${

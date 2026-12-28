@@ -27,7 +27,6 @@ import {
 import { useApp } from "@/lib/app-context";
 import { useRemote } from "@/lib/use-remote";
 import {
-  BackLink,
   Button,
   Dialog,
   EmptyState,
@@ -40,6 +39,7 @@ import {
   toast,
 } from "@/components/ui/primitives";
 import { formatShortDate, pluralize, timeAgo } from "@/lib/format";
+import { AdminShell } from "@/components/screens/admin-shell";
 
 function friendly(err: unknown): string {
   return err instanceof ApiClientError ? err.message : "Something went wrong. Please try again.";
@@ -110,16 +110,12 @@ export function ReviewQueueScreen() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl">
-      <BackLink onClick={() => navigate("library")}>Back to library</BackLink>
-      <Label>Moderation</Label>
-      <h1 className="mt-4 font-display text-5xl leading-none tracking-[-0.04em] text-ink sm:text-6xl">Review queue</h1>
-      <p className="mt-4 max-w-xl text-sm leading-6 text-ink/60">
-        Preview every card before approving. You cannot approve your own submission unless you are the only admin. The old
-        approved version stays live until a new one is approved.
-      </p>
-
-      <div className="mt-6 flex flex-wrap gap-1.5" role="tablist" aria-label="Submission status">
+    <AdminShell
+      screen="review"
+      title="Review queue"
+      description="Preview every card before approving. You cannot approve your own submission unless you are the only admin. The old approved version stays live until a new one is approved."
+    >
+      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Submission status">
         {(["pending", "approved", "rejected", "all"] as const).map((s) => (
           <button
             key={s}
@@ -274,7 +270,7 @@ export function ReviewQueueScreen() {
           <Notice tone="error">{error}</Notice>
         ) : null}
       </Dialog>
-    </div>
+    </AdminShell>
   );
 }
 
@@ -313,16 +309,12 @@ export function ReportsScreen() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <BackLink onClick={() => navigate("library")}>Back to library</BackLink>
-      <Label>Moderation</Label>
-      <h1 className="mt-4 font-display text-5xl leading-none tracking-[-0.04em] text-ink sm:text-6xl">Reports</h1>
-      <p className="mt-4 max-w-xl text-sm leading-6 text-ink/60">
-        Students report wrong answers in library cards. Resolve the ones you fix (the author should submit a new version), or
-        dismiss the ones that turn out fine.
-      </p>
-
-      <div className="mt-6 flex flex-wrap gap-1.5" role="tablist" aria-label="Report status">
+    <AdminShell
+      screen="reports"
+      title="Reports"
+      description="Students report wrong answers in library cards. Resolve the ones you fix (the author should submit a new version), or dismiss the ones that turn out fine."
+    >
+      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Report status">
         {(["open", "resolved", "dismissed"] as const).map((s) => (
           <button
             key={s}
@@ -435,7 +427,7 @@ export function ReportsScreen() {
       >
         <Field label="Resolution note (optional)" multiline rows={3} value={note} onChange={setNote} maxLength={500} error={error} />
       </Dialog>
-    </div>
+    </AdminShell>
   );
 }
 
@@ -496,16 +488,26 @@ export function AdminUsersScreen() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <BackLink onClick={() => navigate("settings")}>Back to settings</BackLink>
-      <Label>Admin</Label>
-      <h1 className="mt-4 font-display text-5xl leading-none tracking-[-0.04em] text-ink sm:text-6xl">People</h1>
-      <p className="mt-4 max-w-xl text-sm leading-6 text-ink/60">
-        Roles, access and temporary passwords. The last admin cannot be demoted or disabled, and nobody can change their own
-        role here.
-      </p>
+    <AdminShell
+      screen="admin-users"
+      title="People"
+      description="Roles, access and temporary passwords. The last admin cannot be demoted or disabled, and nobody can change their own role here."
+    >
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          { label: "People", value: users.data?.users.length ?? 0 },
+          { label: "Admins", value: users.data?.users.filter((u) => u.role === "admin").length ?? 0 },
+          { label: "Reviewers", value: users.data?.users.filter((u) => u.role === "reviewer").length ?? 0 },
+          { label: "Disabled", value: users.data?.users.filter((u) => u.disabled).length ?? 0 },
+        ].map((stat) => (
+          <div key={stat.label} className="rounded-2xl border border-border-soft bg-cloud p-4">
+            <p className="text-[10px] uppercase tracking-[0.14em] text-ink/45">{stat.label}</p>
+            <p className="mt-2 font-display text-3xl leading-none tabular-nums text-ink">{stat.value}</p>
+          </div>
+        ))}
+      </div>
 
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
         <input
           type="search"
           value={search}
@@ -648,7 +650,7 @@ export function AdminUsersScreen() {
           </div>
         ) : null}
       </Dialog>
-    </div>
+    </AdminShell>
   );
 }
 
@@ -723,14 +725,11 @@ export function AdminLibraryScreen() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl">
-      <BackLink onClick={() => navigate("library")}>Back to library</BackLink>
-      <Label>Admin</Label>
-      <h1 className="mt-4 font-display text-5xl leading-none tracking-[-0.04em] text-ink sm:text-6xl">Library control</h1>
-      <p className="mt-4 max-w-xl text-sm leading-6 text-ink/60">
-        Hide packs that shouldn&apos;t be visible, remove packs from the library, or import owner-supplied content.
-      </p>
-
+    <AdminShell
+      screen="admin-library"
+      title="Library"
+      description="Hide packs that shouldn't be visible, remove packs from the library, or import owner-supplied content."
+    >
       {library.loading ? (
         <div className="mt-6">
           <ScreenSkeleton rows={3} />
@@ -858,7 +857,7 @@ export function AdminLibraryScreen() {
           </>
         }
       />
-    </div>
+    </AdminShell>
   );
 }
 
@@ -893,13 +892,12 @@ export function AdminFeedbackScreen() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <BackLink onClick={() => navigate("settings")}>Back to settings</BackLink>
-      <Label>Admin</Label>
-      <h1 className="mt-4 font-display text-5xl leading-none tracking-[-0.04em] text-ink sm:text-6xl">Feedback inbox</h1>
-      <p className="mt-4 max-w-xl text-sm leading-6 text-ink/60">Everything students send through the feedback screen, newest first.</p>
-
-      <div className="mt-6 flex flex-wrap gap-1.5" role="tablist" aria-label="Feedback status">
+    <AdminShell
+      screen="admin-feedback"
+      title="Feedback"
+      description="Everything students send through the feedback screen, newest first."
+    >
+      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Feedback status">
         {(["all", "new", "read", "closed"] as const).map((s) => (
           <button
             key={s}
@@ -952,6 +950,6 @@ export function AdminFeedbackScreen() {
           ))}
         </ul>
       )}
-    </div>
+    </AdminShell>
   );
 }

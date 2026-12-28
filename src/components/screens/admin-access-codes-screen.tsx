@@ -1,23 +1,24 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { KeyRound, Search, ShieldCheck } from "lucide-react";
+import { Check, Copy, KeyRound, Plus, Search, ShieldCheck } from "lucide-react";
 import { api, ApiClientError, type AccessCodeListItem } from "@/lib/api";
 import { useApp } from "@/lib/app-context";
 import { useRemote } from "@/lib/use-remote";
 import {
-  BackLink,
   Button,
   Dialog,
   EmptyState,
   Field,
-  Label,
   Notice,
   Pill,
   ScreenSkeleton,
   Surface,
   toast,
 } from "@/components/ui/primitives";
+import { AdminShell } from "@/components/screens/admin-shell";
+import { formatShortDate, timeAgo } from "@/lib/format";
+import { pluralize } from "@/lib/format";
 
 function friendly(err: unknown): string {
   return err instanceof ApiClientError ? err.message : "Something went wrong. Please try again.";
@@ -27,12 +28,21 @@ function fmt(iso: string): string {
   return new Date(iso).toLocaleString();
 }
 
-function statusFor(c: AccessCodeListItem): { label: string; tone: "success" | "ink" | "error" | "warning" } {
-  if (c.revoked_at) return { label: "Revoked", tone: "error" };
-  if (c.bound_user_id) return { label: "In use", tone: "ink" };
-  if (c.expires_at && new Date(c.expires_at).getTime() <= Date.now()) return { label: "Expired", tone: "error" };
-  return { label: "Unused", tone: "success" };
+type CodeStatus = "unused" | "in-use" | "revoked" | "expired";
+
+function statusFor(c: AccessCodeListItem): CodeStatus {
+  if (c.revoked_at) return "revoked";
+  if (c.expires_at && new Date(c.expires_at).getTime() <= Date.now()) return "expired";
+  if (c.bound_user_id) return "in-use";
+  return "unused";
 }
+
+const STATUS_META: Record<CodeStatus, { label: string; tone: "success" | "ink" | "error" | "warning" }> = {
+  unused: { label: "Unused", tone: "success" },
+  "in-use": { label: "In use", tone: "ink" },
+  revoked: { label: "Revoked", tone: "error" },
+  expired: { label: "Expired", tone: "warning" },
+};
 
 export function AdminAccessCodesScreen() {
   const { auth, navigate } = useApp();
@@ -43,49 +53,57 @@ export function AdminAccessCodesScreen() {
     Boolean(auth) && isAdmin,
   );
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | CodeStatus>("all");
   const [label, setLabel] = useState("");
   const [expiry, setExpiry] = useState("none");
   const [creating, setCreating] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [issued, setIssued] = useState<{ code: string; label: string } | null>(null);
+  const [copied, setCopied] = useState(false);
   const [confirmRevoke, setConfirmRevoke] = useState<AccessCodeListItem | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const all = useMemo(() => codes.data?.codes ?? [], [codes.data]);
+
+  const counts = useMemo(() => {
+    const c: Record<CodeStatus, number> = { unused: 0, "in-use": 0, revoked: 0, expired: 0 };
+    for (const code of all) c[statusFor(code)] += 1;
+    return c;
+  }, [all]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return (codes.data?.codes ?? []).filter(
-      (c) =>
-        !q ||
+    return all.filter((c) => {
+      if (statusFilter !== "all" && statusFor(c) !== statusFilter) return false;
+      if (!q) return true;
+      return (
         c.label.toLowerCase().includes(q) ||
         (c.bound_name ?? "").toLowerCase().includes(q) ||
-        (c.bound_email ?? "").toLowerCase().includes(q),
-    );
-  }, [codes.data, search]);
+        (c.bound_email ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [all, search, statusFilter]);
 
   if (!auth) {
     return (
-      <div className="mx-auto max-w-2xl">
-        <EmptyState
-          icon={<ShieldCheck className="h-6 w-6" aria-hidden="true" />}
-          title="Admins only."
-          body="Sign in with an admin account."
-          action="Sign in"
-          onAction={() => navigate("auth", { authMode: "login" })}
-        />
-      </div>
+      <EmptyState
+        icon={<ShieldCheck className="h-6 w-6" aria-hidden="true" />}
+        title="Admins only."
+        body="Sign in with an admin account to manage access codes."
+        action="Sign in"
+        onAction={() => navigate("auth", { authMode: "login" })}
+      />
     );
   }
   if (!isAdmin) {
     return (
-      <div className="mx-auto max-w-2xl">
-        <EmptyState
-          icon={<ShieldCheck className="h-6 w-6" aria-hidden="true" />}
-          title="Admins only."
-          body="Access-code management is restricted to department admins."
-          action="Back to settings"
-          onAction={() => navigate("settings")}
-        />
-      </div>
+      <EmptyState
+        icon={<ShieldCheck className="h-6 w-6" aria-hidden="true" />}
+        title="Admins only."
+        body="Access-code management is restricted to department admins."
+        action="Back to library"
+        onAction={() => navigate("library")}
+      />
     );
   }
 
@@ -101,6 +119,7 @@ export function AdminAccessCodesScreen() {
         },
       });
       setIssued({ code: result.code, label: label.trim() });
+      setCopied(false);
       setLabel("");
       setExpiry("none");
       codes.reload();
@@ -125,141 +144,217 @@ export function AdminAccessCodesScreen() {
     }
   };
 
-  return (
-    <div className="mx-auto max-w-5xl">
-      <BackLink onClick={() => navigate("settings")}>Back to settings</BackLink>
-      <Label>Admin</Label>
-      <h1 className="mt-4 font-display text-5xl leading-none tracking-[-0.04em] text-ink sm:text-6xl">Access codes</h1>
-      <p className="mt-4 max-w-xl text-sm leading-6 text-ink/60">
-        Issue one-account access codes for students. A student can use a code in the <strong>Code</strong> tab of the sign-in
-        screen to create an account and sign back in without a password, or use it with email and password when signing up.
-        Codes are stored only as hashes and shown once when created.
-      </p>
+  const copyIssued = () => {
+    if (!issued) return;
+    void navigator.clipboard.writeText(issued.code).then(() => {
+      setCopied(true);
+      toast({ title: "Code copied", tone: "success" });
+    });
+  };
 
-      <Surface tone="muted" className="mt-6 p-5 sm:p-6">
-        <div className="flex items-center gap-2">
-          <KeyRound className="h-4 w-4 text-lavender-deep" aria-hidden="true" />
-          <Label>New access code</Label>
-        </div>
-        <p className="mt-2 text-xs leading-5 text-ink/60">
-          Add a label so you know which student the code belongs to (for example their name). You can set it to expire
-          automatically or leave it open until you revoke it.
-        </p>
-        <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end">
-          <div className="min-w-0 flex-1">
+  return (
+    <AdminShell
+      screen="admin-access-codes"
+      title="Access codes"
+      description="Issue one-account codes for students. A code lets a student create an account or sign back in from the Code tab. Codes are stored only as hashes and shown once."
+      actions={
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-cloud/20 bg-cloud/10 px-3 py-1.5 text-[11px] text-cloud/75">
+          <KeyRound className="h-3.5 w-3.5 text-lime" aria-hidden="true" />
+          {counts.unused} unused · {counts["in-use"]} in use
+        </span>
+      }
+    >
+      <div className="space-y-5">
+        <Surface className="p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="grid h-9 w-9 place-items-center rounded-xl bg-lilac-mist text-lavender-deep">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-sm text-ink">Create a new code</p>
+                <p className="text-[11px] text-ink/50">Add a label for your own records and choose when it expires.</p>
+              </div>
+            </div>
+            <span className="text-[11px] text-ink/45">Shown once after creating</span>
+          </div>
+
+          <div className="mt-4 grid gap-4 sm:grid-cols-[1fr_170px_auto] sm:items-end">
             <Field
               label="Label (optional)"
               value={label}
               onChange={setLabel}
               placeholder="e.g. Amina Bello"
               autoComplete="off"
+              helper="Only admins can see this label."
+            />
+            <div>
+              <label htmlFor="code-expiry" className="mb-2 block text-xs text-ink/75">
+                Expires
+              </label>
+              <select
+                id="code-expiry"
+                value={expiry}
+                onChange={(e) => setExpiry(e.target.value)}
+                className="min-h-12 w-full rounded-xl border border-border-soft bg-cloud px-3 text-sm text-ink outline-none focus:border-lavender-deep focus:ring-4 focus:ring-lilac-mist"
+              >
+                <option value="none">Never</option>
+                <option value="7">7 days</option>
+                <option value="30">30 days</option>
+                <option value="90">90 days</option>
+              </select>
+            </div>
+            <Button loading={creating} onClick={() => void createCode()} iconLeft={<Plus className="h-4 w-4" />}>
+              Generate code
+            </Button>
+          </div>
+          {error ? (
+            <Notice tone="error" className="mt-4">
+              {error}
+            </Notice>
+          ) : null}
+        </Surface>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {(
+            [
+              { id: "unused" as const, label: "Unused", value: counts.unused },
+              { id: "in-use" as const, label: "In use", value: counts["in-use"] },
+              { id: "revoked" as const, label: "Revoked", value: counts.revoked },
+              { id: "expired" as const, label: "Expired", value: counts.expired },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setStatusFilter((prev) => (prev === item.id ? "all" : item.id))}
+              aria-pressed={statusFilter === item.id}
+              className={`rounded-2xl border p-4 text-left transition ${
+                statusFilter === item.id
+                  ? "border-ink bg-ink text-cloud"
+                  : "border-border-soft bg-cloud hover:border-lavender-deep"
+              }`}
+            >
+              <p
+                className={`text-[10px] uppercase tracking-[0.14em] ${
+                  statusFilter === item.id ? "text-cloud/55" : "text-ink/45"
+                }`}
+              >
+                {item.label}
+              </p>
+              <p className="mt-2 font-display text-3xl leading-none tabular-nums">{item.value}</p>
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative w-full max-w-sm">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/40" aria-hidden="true" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by label, name or email"
+              aria-label="Search access codes"
+              className="min-h-11 w-full rounded-xl border border-border-soft bg-cloud pl-10 pr-4 text-sm text-ink outline-none transition placeholder:text-ink/35 focus:border-lavender-deep focus:ring-4 focus:ring-lilac-mist"
             />
           </div>
-          <div className="min-w-0">
-            <label htmlFor="code-expiry" className="mb-2 block text-xs text-ink/75">
-              Expires
-            </label>
-            <select
-              id="code-expiry"
-              value={expiry}
-              onChange={(e) => setExpiry(e.target.value)}
-              className="min-h-12 w-full rounded-xl border border-border-soft bg-cloud px-3 text-sm text-ink outline-none focus:border-lavender-deep sm:w-40"
-            >
-              <option value="none">Never</option>
-              <option value="7">7 days</option>
-              <option value="30">30 days</option>
-              <option value="90">90 days</option>
-            </select>
+          <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Code status">
+            {(["all", "unused", "in-use", "revoked", "expired"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={statusFilter === value}
+                onClick={() => setStatusFilter(value)}
+                className={`min-h-9 rounded-full px-3.5 text-xs capitalize transition ${
+                  statusFilter === value
+                    ? "bg-ink text-cloud"
+                    : "border border-border-soft bg-cloud text-ink/60 hover:border-ink/30 hover:text-ink"
+                }`}
+              >
+                {value === "all" ? "All" : value === "in-use" ? "In use" : value}
+              </button>
+            ))}
           </div>
         </div>
-        {error ? (
-          <Notice tone="error" className="mt-3">
-            {error}
-          </Notice>
-        ) : null}
-        <div className="mt-4 flex justify-end">
-          <Button loading={creating} onClick={() => void createCode()}>
-            Generate code
-          </Button>
-        </div>
-      </Surface>
 
-      <div className="mt-8">
-        <Field
-          label="Search codes"
-          value={search}
-          onChange={setSearch}
-          placeholder="Search by label, name or email"
-          className="max-w-sm"
-        />
-      </div>
-
-      {codes.loading ? (
-        <div className="mt-6">
+        {codes.loading ? (
           <ScreenSkeleton rows={3} />
-        </div>
-      ) : codes.error ? (
-        <Notice tone="error" className="mt-6" action={<Button size="sm" variant="secondary" onClick={codes.reload}>Try again</Button>}>
-          {codes.error}
-        </Notice>
-      ) : (codes.data?.codes.length ?? 0) === 0 ? (
-        <div className="mt-6">
+        ) : codes.error ? (
+          <Notice tone="error" action={<Button size="sm" variant="secondary" onClick={codes.reload}>Try again</Button>}>
+            {codes.error}
+          </Notice>
+        ) : all.length === 0 ? (
           <EmptyState
             icon={<KeyRound className="h-6 w-6" aria-hidden="true" />}
             title="No codes yet."
             body="Generate an access code above and share it privately with a student."
           />
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="mt-6">
+        ) : filtered.length === 0 ? (
           <EmptyState
             icon={<Search className="h-6 w-6" aria-hidden="true" />}
             title="No codes match."
-            body="Try a different search term."
+            body="Try a different search term or status filter."
+            action="Clear filters"
+            onAction={() => {
+              setSearch("");
+              setStatusFilter("all");
+            }}
           />
-        </div>
-      ) : (
-        <ul className="mt-6 space-y-2.5">
-          {filtered.map((c) => {
-            const status = statusFor(c);
-            const busy = revokingId === c.id;
-            return (
-              <li key={c.id} className="rounded-2xl border border-border-soft bg-cloud p-4 sm:p-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="flex flex-wrap items-center gap-2 text-sm text-ink">
-                      {c.label || "No label"}
-                      <Pill tone={status.tone}>{status.label}</Pill>
-                    </p>
-                    <p className="mt-1 text-[11px] leading-5 text-ink/50">
-                      {c.bound_user_id
-                        ? `Account: ${c.bound_name || "Student"}${
-                            c.bound_email && !c.bound_email.endsWith("@students.crudd.app") ? ` (${c.bound_email})` : ""
-                          }`
-                        : `Created by ${c.created_by_name || "an admin"}`}
-                      {" · "}
-                      {c.expires_at ? `expires ${fmt(c.expires_at)}` : "no expiry"}
-                      {c.revoked_at ? ` · revoked ${fmt(c.revoked_at)}` : ""}
-                      {c.last_used_at ? ` · last used ${fmt(c.last_used_at)}` : ""}
-                    </p>
+        ) : (
+          <ul className="space-y-2.5">
+            {filtered.map((c) => {
+              const status = statusFor(c);
+              const meta = STATUS_META[status];
+              const busy = revokingId === c.id;
+              return (
+                <li key={c.id} className="rounded-2xl border border-border-soft bg-cloud p-4 sm:p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm text-ink">{c.label || "No label"}</p>
+                        <Pill tone={meta.tone}>{meta.label}</Pill>
+                      </div>
+                      <p className="mt-1.5 text-[11px] leading-5 text-ink/50">
+                        {c.bound_user_id
+                          ? `Account: ${c.bound_name || "Student"}${
+                              c.bound_email && !c.bound_email.endsWith("@students.crudd.app")
+                                ? ` (${c.bound_email})`
+                                : ""
+                            }`
+                          : `Created by ${c.created_by_name || "an admin"}`}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink/45">
+                        <span>Created {formatShortDate(c.created_at)}</span>
+                        <span>{c.expires_at ? `Expires ${fmt(c.expires_at)}` : "No expiry"}</span>
+                        {c.last_used_at ? <span>Last used {timeAgo(c.last_used_at)}</span> : null}
+                        {c.revoked_at ? <span className="text-error">Revoked {fmt(c.revoked_at)}</span> : null}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        variant={c.revoked_at ? "secondary" : "destructive"}
+                        disabled={Boolean(c.revoked_at) || busy}
+                        loading={busy}
+                        onClick={() => setConfirmRevoke(c)}
+                      >
+                        {c.revoked_at ? "Revoked" : "Revoke"}
+                      </Button>
+                    </div>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      disabled={Boolean(c.revoked_at) || busy}
-                      loading={busy}
-                      onClick={() => setConfirmRevoke(c)}
-                    >
-                      {c.revoked_at ? "Revoked" : "Revoke"}
-                    </Button>
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {all.length > 0 ? (
+          <p className="text-[11px] text-ink/45">
+            Showing {filtered.length} of {pluralize(all.length, "code")}.
+          </p>
+        ) : null}
+      </div>
 
       <Dialog
         open={issued !== null}
@@ -272,17 +367,8 @@ export function AdminAccessCodesScreen() {
         }
         footer={
           <>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                if (issued) {
-                  void navigator.clipboard
-                    .writeText(issued.code)
-                    .then(() => toast({ title: "Code copied", tone: "success" }));
-                }
-              }}
-            >
-              Copy code
+            <Button variant="secondary" onClick={copyIssued} iconLeft={copied ? <Check className="h-4 w-4 text-success" /> : <Copy className="h-4 w-4" />}>
+              {copied ? "Copied" : "Copy code"}
             </Button>
             <Button onClick={() => setIssued(null)}>Done</Button>
           </>
@@ -294,7 +380,7 @@ export function AdminAccessCodesScreen() {
               {issued.code}
             </code>
             <p className="mt-3 text-[11px] leading-5 text-ink/50">
-              If it leaks, revoke it here and generate a new one.
+              If it leaks, revoke it here and generate a new one. Students enter it on the sign-in screen’s Code tab.
             </p>
           </div>
         ) : null}
@@ -306,9 +392,7 @@ export function AdminAccessCodesScreen() {
         title="Revoke this access code?"
         description={
           confirmRevoke
-            ? `${
-                confirmRevoke.label ? `"${confirmRevoke.label}" ` : "This code "
-              }will stop working immediately. ${
+            ? `${confirmRevoke.label ? `"${confirmRevoke.label}" ` : "This code "}will stop working immediately. ${
                 confirmRevoke.bound_user_id
                   ? "The student's account stays, but the code can no longer sign them in."
                   : "The code can no longer be used to create an account."
@@ -330,6 +414,6 @@ export function AdminAccessCodesScreen() {
           </>
         }
       />
-    </div>
+    </AdminShell>
   );
 }
