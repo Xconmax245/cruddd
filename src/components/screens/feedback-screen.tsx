@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import { CheckCircle2, MessageSquareHeart, Send } from "lucide-react";
 import { api, ApiClientError, type FeedbackRow } from "@/lib/api";
 import { useApp } from "@/lib/app-context";

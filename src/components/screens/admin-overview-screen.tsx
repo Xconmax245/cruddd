@@ -22,6 +22,7 @@ import {
 } from "@/lib/api";
 import { useApp } from "@/lib/app-context";
 import { useRemote } from "@/lib/use-remote";
+import { CountingNumber } from "@animate-ui/react/primitives/texts/counting-number";
 import { Button, EmptyState, Notice, ScreenSkeleton, Surface } from "@/components/ui/primitives";
 import { AdminShell } from "@/components/screens/admin-shell";
 import { timeAgo } from "@/lib/format";
@@ -50,7 +51,7 @@ function StatCard({
   tone = "default",
 }: {
   label: string;
-  value: number | string;
+  value: number;
   hint: string;
   icon: typeof UserRound;
   onClick: () => void;
@@ -68,7 +69,10 @@ function StatCard({
         <span className="text-[11px] uppercase tracking-[0.14em] text-ink/45">{label}</span>
         <Icon className="h-4 w-4 text-lavender-deep transition-transform group-hover:scale-110" aria-hidden="true" strokeWidth={1.8} />
       </div>
-      <p className="mt-3 font-display text-4xl leading-none text-ink tabular-nums">{value}</p>
+      <CountingNumber
+        number={value}
+        className="mt-3 block font-display text-4xl leading-none text-ink tabular-nums"
+      />
       <p className="mt-2 flex items-center justify-between gap-2 text-[11px] leading-4 text-ink/50">
         <span>{hint}</span>
         <ArrowRight className="h-3.5 w-3.5 shrink-0 opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-60" aria-hidden="true" />

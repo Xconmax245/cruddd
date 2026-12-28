@@ -2,6 +2,11 @@
 
 import { useMemo, useState } from "react";
 import { Check, Copy, KeyRound, Plus, Search, ShieldCheck } from "lucide-react";
+import {
+  CopyButton,
+  CopyButtonIcon,
+  useCopyButton,
+} from "@animate-ui/react/primitives/buttons/copy";
 import { api, ApiClientError, type AccessCodeListItem } from "@/lib/api";
 import { useApp } from "@/lib/app-context";
 import { useRemote } from "@/lib/use-remote";
@@ -19,6 +24,19 @@ import {
 import { AdminShell } from "@/components/screens/admin-shell";
 import { formatShortDate, timeAgo } from "@/lib/format";
 import { pluralize } from "@/lib/format";
+
+function CopyCodeContent() {
+  const { copied } = useCopyButton();
+  return (
+    <>
+      <CopyButtonIcon
+        icon={<Copy className="h-4 w-4" aria-hidden="true" />}
+        copiedIcon={<Check className="h-4 w-4 text-success" aria-hidden="true" />}
+      />
+      {copied ? "Copied" : "Copy code"}
+    </>
+  );
+}
 
 function friendly(err: unknown): string {
   return err instanceof ApiClientError ? err.message : "Something went wrong. Please try again.";
@@ -59,7 +77,6 @@ export function AdminAccessCodesScreen() {
   const [creating, setCreating] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [issued, setIssued] = useState<{ code: string; label: string } | null>(null);
-  const [copied, setCopied] = useState(false);
   const [confirmRevoke, setConfirmRevoke] = useState<AccessCodeListItem | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -119,7 +136,6 @@ export function AdminAccessCodesScreen() {
         },
       });
       setIssued({ code: result.code, label: label.trim() });
-      setCopied(false);
       setLabel("");
       setExpiry("none");
       codes.reload();
@@ -142,14 +158,6 @@ export function AdminAccessCodesScreen() {
     } finally {
       setRevokingId(null);
     }
-  };
-
-  const copyIssued = () => {
-    if (!issued) return;
-    void navigator.clipboard.writeText(issued.code).then(() => {
-      setCopied(true);
-      toast({ title: "Code copied", tone: "success" });
-    });
   };
 
   return (
@@ -367,9 +375,15 @@ export function AdminAccessCodesScreen() {
         }
         footer={
           <>
-            <Button variant="secondary" onClick={copyIssued} iconLeft={copied ? <Check className="h-4 w-4 text-success" /> : <Copy className="h-4 w-4" />}>
-              {copied ? "Copied" : "Copy code"}
-            </Button>
+            <CopyButton
+              content={issued?.code ?? ""}
+              onCopiedChange={(isCopied: boolean) => {
+                if (isCopied) toast({ title: "Code copied", tone: "success" });
+              }}
+              className="inline-flex min-h-9 shrink-0 select-none items-center justify-center gap-1.5 rounded-[10px] border border-border-soft bg-cloud px-3 text-[13px] font-medium text-ink transition-colors duration-200 hover:border-lavender-deep hover:bg-lilac-mist/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lavender-deep"
+            >
+              <CopyCodeContent />
+            </CopyButton>
             <Button onClick={() => setIssued(null)}>Done</Button>
           </>
         }

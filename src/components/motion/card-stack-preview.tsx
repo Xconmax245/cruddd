@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import { Layers, Sparkles } from "lucide-react";
 import { MOTION_EASE } from "@/lib/motion";
 

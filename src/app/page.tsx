@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion } from "motion/react";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { MOTION_EASE } from "@/lib/motion";
 import {

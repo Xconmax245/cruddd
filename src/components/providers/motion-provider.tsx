@@ -2,13 +2,16 @@
 
 import { useEffect } from "react";
 import AOS from "aos";
-import { MotionConfig } from "framer-motion";
+import { MotionConfig } from "motion/react";
+import { AnimateUIProvider } from "@animate-ui/react/provider";
+import { ReducedMotionConfig } from "@animate-ui/react/utils/motion";
 import { loadSettings, resolveTheme } from "@/lib/settings";
 
 /**
  * Owns both motion systems:
  *  - AOS for scroll-triggered reveals ([data-aos] elements inside every screen)
- *  - Framer Motion's MotionConfig for component-level animation
+ *  - Motion's MotionConfig for component-level animation
+ *  - Animate UI's provider so every primitive shares the same tempo and tokens
  *
  * AOS is initialised once and then refreshed whenever the route changes or
  * the user flips the in-app motion preference, so elements mounted after
@@ -84,5 +87,11 @@ export function MotionAndScrollProvider({
     };
   }, []);
 
-  return <MotionConfig reducedMotion="user">{children}</MotionConfig>;
+  return (
+    <AnimateUIProvider>
+      <MotionConfig reducedMotion="user">
+        <ReducedMotionConfig>{children}</ReducedMotionConfig>
+      </MotionConfig>
+    </AnimateUIProvider>
+  );
 }

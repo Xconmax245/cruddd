@@ -13,7 +13,7 @@ import {
   type ButtonHTMLAttributes,
   type ReactNode,
 } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "motion/react";
 import {
   AlertCircle,
   ArrowRight,
@@ -24,7 +24,12 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { MOTION_EASE, MOTION_DURATION } from "@/lib/motion";
+import {
+  MOTION_EASE,
+  useMotionTokens,
+  useShouldReduceMotion,
+  useTempoTransition,
+} from "@/lib/motion";
 import { DissolveGhost, type InputGhost } from "@/components/motion/input-dissolve";
 
 /* ------------------------------------------------------------------ */
@@ -137,12 +142,15 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const isDisabled = disabled || loading;
+  const reduce = useShouldReduceMotion();
+  const { spring } = useMotionTokens();
+  const press = useTempoTransition(spring.press);
   return (
     <motion.button
       type={type}
-      whileTap={isDisabled ? undefined : { scale: 0.965 }}
-      whileHover={isDisabled ? undefined : { y: -1 }}
-      transition={{ duration: MOTION_DURATION.button, ease: MOTION_EASE.standard }}
+      initial={{ transform: "scale(1)" }}
+      whileTap={isDisabled ? undefined : { transform: `scale(${reduce ? 1 : 0.97})` }}
+      transition={press}
       disabled={isDisabled}
       onClick={onClick}
       aria-label={ariaLabel}
@@ -576,12 +584,15 @@ export function Notice({
     error: { cls: "border-error/30 bg-error/8 text-ink", Icon: XCircle, iconCls: "text-error" },
   } as const;
   const { cls, Icon, iconCls } = cfg[tone];
+  const reduce = useShouldReduceMotion();
+  const { transition } = useMotionTokens();
+  const reveal = useTempoTransition(transition.reveal);
   return (
     <motion.div
       role={tone === "error" ? "alert" : "status"}
-      initial={{ opacity: 0, y: 5 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22, ease: MOTION_EASE.standard }}
+      initial={{ opacity: 0, transform: reduce ? "none" : "translateY(5px)" }}
+      animate={{ opacity: 1, transform: reduce ? "none" : "translateY(0px)" }}
+      transition={reveal}
       className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs leading-5 ${cls} ${className}`}
     >
       <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${iconCls}`} aria-hidden="true" />
@@ -639,6 +650,10 @@ export function Toaster() {
     () => toastItems,
     () => EMPTY_TOASTS,
   );
+  const reduce = useShouldReduceMotion();
+  const { spring, transition } = useMotionTokens();
+  const enter = useTempoTransition(spring.toast);
+  const exit = useTempoTransition(transition.dismiss);
   return (
     <div
       aria-live="polite"
@@ -649,11 +664,23 @@ export function Toaster() {
         {items.map((item) => (
           <motion.div
             key={item.id}
-            layout
-            initial={{ opacity: 0, y: 14, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.97 }}
-            transition={{ duration: 0.26, ease: MOTION_EASE.spring }}
+            initial={{
+              opacity: 0,
+              transform: reduce ? "none" : "translateY(14px) scale(0.96)",
+              filter: "blur(4px)",
+            }}
+            animate={{
+              opacity: 1,
+              transform: reduce ? "none" : "translateY(0px) scale(1)",
+              filter: "blur(0px)",
+            }}
+            exit={{
+              opacity: 0,
+              transform: reduce ? "none" : "translateY(8px) scale(0.96)",
+              filter: "blur(4px)",
+              transition: exit,
+            }}
+            transition={enter}
             className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border border-ink/10 bg-ink px-4 py-3 text-cloud shadow-[0_20px_48px_-16px_rgba(25,23,31,0.55)]"
           >
             <span
@@ -710,6 +737,11 @@ export function Dialog({
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<Element | null>(null);
+  const reduce = useShouldReduceMotion();
+  const { spring, transition } = useMotionTokens();
+  const dialogSpring = useTempoTransition(spring.dialog);
+  const overlay = useTempoTransition(transition.overlay);
+  const dismiss = useTempoTransition(transition.dismiss);
 
   useEffect(() => {
     if (!open) return;
@@ -759,7 +791,7 @@ export function Dialog({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
+          transition={overlay}
         >
           <div
             className="absolute inset-0 bg-ink/45 backdrop-blur-[3px]"
@@ -772,10 +804,17 @@ export function Dialog({
             aria-modal="true"
             aria-labelledby="dialog-title"
             tabIndex={-1}
-            initial={{ opacity: 0, y: 24, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 14, scale: 0.98 }}
-            transition={{ duration: 0.28, ease: MOTION_EASE.spring }}
+            initial={{
+              opacity: 0,
+              transform: reduce ? "none" : "perspective(500px) rotateX(-20deg) scale(0.8)",
+            }}
+            animate={{ opacity: 1, transform: reduce ? "none" : "perspective(500px) rotateX(0deg) scale(1)" }}
+            exit={{
+              opacity: 0,
+              transform: reduce ? "none" : "perspective(500px) rotateX(-12deg) scale(0.88)",
+              transition: dismiss,
+            }}
+            transition={dialogSpring}
             className="relative w-full max-w-md rounded-[26px] border border-border-soft bg-cloud p-6 shadow-[0_32px_80px_-24px_rgba(25,23,31,0.45)] outline-none sm:p-7"
           >
             <div className="flex items-start justify-between gap-4">
@@ -823,6 +862,9 @@ export function ProgressBar({
   label?: string;
 }) {
   const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
+  const reduce = useShouldReduceMotion();
+  const { spring } = useMotionTokens();
+  const progress = useTempoTransition(spring.progress);
   const tones = {
     lavender: "bg-lavender-deep",
     lime: "bg-lime",
@@ -839,10 +881,10 @@ export function ProgressBar({
       className={`h-1.5 w-full overflow-hidden rounded-full bg-ink/8 ${className}`}
     >
       <motion.div
-        className={`h-full rounded-full ${tones[tone]}`}
+        className={`h-full w-full origin-left rounded-full ${tones[tone]}`}
         initial={false}
-        animate={{ width: `${pct}%` }}
-        transition={{ duration: 0.45, ease: MOTION_EASE.standard }}
+        animate={{ transform: `scaleX(${pct / 100})` }}
+        transition={reduce ? { duration: 0 } : progress}
       />
     </div>
   );
@@ -864,6 +906,9 @@ export function ProgressRing({
   children?: ReactNode;
 }) {
   const pct = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
+  const reduce = useShouldReduceMotion();
+  const { spring } = useMotionTokens();
+  const progress = useTempoTransition(spring.progress);
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   return (
@@ -889,7 +934,7 @@ export function ProgressRing({
           strokeDasharray={c}
           initial={false}
           animate={{ strokeDashoffset: c * (1 - pct) }}
-          transition={{ duration: 0.6, ease: MOTION_EASE.standard }}
+          transition={reduce ? { duration: 0 } : progress}
         />
       </svg>
       <span className="absolute inset-0 grid place-items-center">{children}</span>
@@ -1042,17 +1087,27 @@ export function SwapText({
   className?: string;
   as?: "span" | "p" | "div";
 }) {
-  const reduce = useReducedMotion();
+  const reduce = useShouldReduceMotion();
+  const { transition } = useMotionTokens();
+  const swap = useTempoTransition(transition.swap);
   return (
     <Tag className={`relative inline-grid overflow-hidden ${className}`}>
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.span
           key={text}
           layout
-          initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={reduce ? { opacity: 0 } : { opacity: 0, y: -12 }}
-          transition={{ duration: 0.28, ease: MOTION_EASE.standard }}
+          initial={
+            reduce
+              ? { opacity: 0 }
+              : { opacity: 0, transform: "translateY(12px)", filter: "blur(2px)" }
+          }
+          animate={{ opacity: 1, transform: "translateY(0px)", filter: "blur(0px)" }}
+          exit={
+            reduce
+              ? { opacity: 0 }
+              : { opacity: 0, transform: "translateY(-12px)", filter: "blur(2px)" }
+          }
+          transition={swap}
           className="inline-block"
         >
           {text}

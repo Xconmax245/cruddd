@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Eye, EyeOff, Info, KeyRound, KeySquare, Mail } from "lucide-react";
 import { LIMITS } from "@/backend/core/types";
 import { isValidAccessCodeFormat } from "@/backend/core/access-code";

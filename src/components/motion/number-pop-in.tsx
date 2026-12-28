@@ -1,7 +1,11 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
-import { MOTION_EASE } from "@/lib/motion";
+import { motion } from "motion/react";
+import {
+  useMotionTokens,
+  useShouldReduceMotion,
+  useTempoTransition,
+} from "@animate-ui/react/utils/motion";
 
 /**
  * Number pop-in (UI_AND_MOTION_DIRECTIVE §4.3): digits enter staggered with a
@@ -22,7 +26,9 @@ export function NumberPopIn({
   stagger?: number;
   duration?: number;
 }) {
-  const reduce = useReducedMotion();
+  const reduce = useShouldReduceMotion();
+  const { spring } = useMotionTokens();
+  const settle = useTempoTransition({ ...spring.pop, duration });
   const chars = String(value).split("");
 
   if (reduce) {
@@ -38,9 +44,8 @@ export function NumberPopIn({
           whileInView={{ opacity: 1, y: 0, scale: 1 }}
           viewport={{ once: true, amount: "some" }}
           transition={{
-            duration,
+            ...settle,
             delay: delay + index * stagger,
-            ease: MOTION_EASE.spring,
           }}
           aria-hidden="true"
           className="inline-block"
@@ -63,13 +68,15 @@ export function NumberPulse({
   value: string | number;
   className?: string;
 }) {
-  const reduce = useReducedMotion();
+  const reduce = useShouldReduceMotion();
+  const { transition } = useMotionTokens();
+  const swap = useTempoTransition(transition.swap);
   return (
     <motion.span
       key={String(value)}
       initial={reduce ? false : { scale: 1.08, opacity: 0.75 }}
       animate={{ scale: 1, opacity: 1 }}
-      transition={{ duration: 0.22, ease: MOTION_EASE.standard }}
+      transition={swap}
       className={`inline-block tabular-nums ${className}`}
     >
       {String(value)}

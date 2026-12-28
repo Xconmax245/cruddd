@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion } from "motion/react";
 import { CalendarDays, Check, RotateCcw, Sparkles, Brain, ArrowRight } from "lucide-react";
 import type { MistakeRow } from "@/lib/api";
 import { useApp } from "@/lib/app-context";

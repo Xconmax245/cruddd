@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import {
   AlertCircle,
@@ -35,7 +35,14 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
-import { MOTION_EASE } from "@/lib/motion";
+import { Effect } from "@animate-ui/react/primitives/effects/effect";
+import {
+  spring as motionSpring,
+  transition as motionTransition,
+  useMotionTokens,
+  useShouldReduceMotion,
+  useTempoTransition,
+} from "@/lib/motion";
 import { useApp } from "@/lib/app-context";
 import type { Screen } from "@/lib/guest-store";
 import { isIosSafari, promptInstall, useInstallState } from "@/lib/install";
@@ -154,7 +161,12 @@ function GooeyPlus({
 }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
+  const reduce = useShouldReduceMotion();
+  const { spring, transition } = useMotionTokens();
+  const gooey = useTempoTransition(spring.pop);
+  const dismiss = useTempoTransition(transition.dismiss);
+  const itemReveal = useTempoTransition(transition.reveal);
+  const press = useTempoTransition(spring.press);
 
   useEffect(() => {
     if (!open) return;
@@ -180,10 +192,27 @@ function GooeyPlus({
       <AnimatePresence>
         {open ? (
           <motion.div
-            initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.72, y: 24, borderRadius: 60 }}
-            animate={{ opacity: 1, scale: 1, y: 0, borderRadius: 26 }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.78, y: 20, borderRadius: 60 }}
-            transition={{ duration: 0.42, ease: MOTION_EASE.spring }}
+            initial={
+              reduce
+                ? { opacity: 0 }
+                : { opacity: 0, transform: "translateY(24px) scale(0.72)", borderRadius: 60 }
+            }
+            animate={{
+              opacity: 1,
+              transform: reduce ? "none" : "translateY(0px) scale(1)",
+              borderRadius: 26,
+            }}
+            exit={
+              reduce
+                ? { opacity: 0 }
+                : {
+                    opacity: 0,
+                    transform: "translateY(20px) scale(0.78)",
+                    borderRadius: 60,
+                    transition: dismiss,
+                  }
+            }
+            transition={gooey}
             role="menu"
             aria-label="Add content"
             className="mb-3 w-[min(19rem,calc(100vw-2.5rem))] origin-bottom-right overflow-hidden border border-border-soft bg-cloud p-2 shadow-[0_28px_64px_-20px_rgba(25,23,31,0.4)]"
@@ -197,7 +226,7 @@ function GooeyPlus({
                   role="menuitem"
                   initial={reduce ? false : { opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.06 + index * 0.05, duration: 0.28, ease: MOTION_EASE.standard }}
+                  transition={{ ...itemReveal, delay: 0.06 + index * 0.05 }}
                   onClick={() => {
                     setOpen(false);
                     action.onSelect();
@@ -220,13 +249,13 @@ function GooeyPlus({
 
       <motion.button
         type="button"
-        whileHover={reduce ? undefined : { scale: 1.07, rotate: open ? 135 : 12 }}
-        whileTap={{ scale: 0.92 }}
+        whileHover={reduce ? undefined : { rotate: open ? 135 : 12 }}
+        whileTap={reduce ? undefined : { transform: "scale(0.97)", transition: press }}
         animate={{
           rotate: open ? 135 : 0,
           borderRadius: open ? "46% 54% 52% 48% / 52% 46% 54% 48%" : "30% 34% 30% 36% / 32% 30% 36% 30%",
         }}
-        transition={{ duration: 0.36, ease: MOTION_EASE.spring }}
+        transition={gooey}
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
         aria-haspopup="menu"
@@ -239,7 +268,7 @@ function GooeyPlus({
           <motion.span
             initial={{ scale: 0, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            transition={{ duration: 0.4, ease: MOTION_EASE.spring, delay: 0.35 }}
+            transition={{ ...spring.checkPop, delay: 0.35 }}
             className="absolute right-1.5 top-1.5 h-3 w-3 rounded-full bg-lime ring-2 ring-ink"
             aria-hidden="true"
           />
@@ -258,6 +287,10 @@ function UserMenu() {
   const { auth, navigate, signOut } = useApp();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const reduce = useShouldReduceMotion();
+  const { transition } = useMotionTokens();
+  const menu = useTempoTransition(transition.menu);
+  const dismiss = useTempoTransition(transition.dismiss);
 
   useEffect(() => {
     if (!open) return;
@@ -325,10 +358,15 @@ function UserMenu() {
       <AnimatePresence>
         {open ? (
           <motion.div
-            initial={{ opacity: 0, y: -6, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.98 }}
-            transition={{ duration: 0.18, ease: MOTION_EASE.standard }}
+            initial={{ opacity: 0, transform: reduce ? "none" : "translateY(-6px) scale(0.9)" }}
+            animate={{ opacity: 1, transform: reduce ? "none" : "translateY(0px) scale(1)" }}
+            exit={{
+              opacity: 0,
+              transform: reduce ? "none" : "translateY(-4px) scale(0.95)",
+              transition: dismiss,
+            }}
+            transition={menu}
+            style={{ transformOrigin: "top right" }}
             role="menu"
             className="absolute right-0 top-[calc(100%+8px)] z-40 w-60 rounded-2xl border border-border-soft bg-cloud p-1.5 shadow-[0_24px_56px_-24px_rgba(25,23,31,0.4)]"
           >
@@ -384,6 +422,12 @@ function UserMenu() {
 
 function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { navigate, auth } = useApp();
+  const reduce = useShouldReduceMotion();
+  const { transition } = useMotionTokens();
+  const overlay = useTempoTransition(transition.overlay);
+  const sheet = useTempoTransition(transition.sheet);
+  const dismiss = useTempoTransition(transition.dismiss);
+  const itemReveal = useTempoTransition(transition.reveal);
   const isAdmin = auth?.profile.role === "admin";
   const isStaff = auth?.profile.role === "reviewer" || isAdmin;
   const items: Array<{ label: string; hint: string; icon: typeof Home; screen: Screen }> = [
@@ -418,17 +462,21 @@ function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () => void
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
+          transition={overlay}
         >
           <div className="absolute inset-0 bg-ink/40 backdrop-blur-[2px]" onClick={onClose} aria-hidden="true" />
           <motion.div
             role="dialog"
             aria-modal="true"
             aria-label="More destinations"
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ duration: 0.34, ease: MOTION_EASE.standard }}
+            initial={{ opacity: reduce ? 0 : 1, transform: reduce ? "none" : "translateY(100%)" }}
+            animate={{ opacity: 1, transform: reduce ? "none" : "translateY(0%)" }}
+            exit={{
+              opacity: reduce ? 0 : 1,
+              transform: reduce ? "none" : "translateY(100%)",
+              transition: dismiss,
+            }}
+            transition={sheet}
             className="absolute inset-x-0 bottom-0 max-h-[84dvh] overflow-y-auto overscroll-contain rounded-t-[28px] border-t border-border-soft bg-cloud px-5 pb-[calc(1.5rem+var(--safe-bottom))] pt-3"
           >
             <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-ink/15" aria-hidden="true" />
@@ -450,9 +498,9 @@ function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () => void
                   <motion.button
                     key={item.label}
                     type="button"
-                    initial={{ opacity: 0, y: 14, scale: 0.96 }}
+                    initial={reduce ? false : { opacity: 0, y: 14, scale: 0.96 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ delay: 0.05 + index * 0.035, duration: 0.3, ease: MOTION_EASE.spring }}
+                    transition={{ ...itemReveal, delay: 0.05 + index * 0.035 }}
                     onClick={() => {
                       onClose();
                       navigate(item.screen);
@@ -486,6 +534,9 @@ function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () => void
 function ThemeToggle() {
   const settings = useUserSettings();
   const systemDark = useSystemDark();
+  const reduce = useShouldReduceMotion();
+  const { transition } = useMotionTokens();
+  const spin = useTempoTransition(transition.spin);
   const resolved = resolveThemeWithSystem(settings.theme, systemDark);
   const nextTheme = resolved === "dark" ? "light" : "dark";
   const label = nextTheme === "dark" ? "Switch to dark mode" : "Switch to light mode";
@@ -498,14 +549,22 @@ function ThemeToggle() {
       title={label}
       className="grid h-11 w-11 place-items-center rounded-full border border-border-soft bg-cloud text-ink/70 transition hover:border-lavender-deep hover:text-ink"
     >
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence mode="popLayout" initial={false}>
         <motion.span
           key={resolved}
-          initial={{ opacity: 0, rotate: -35, scale: 0.7 }}
-          animate={{ opacity: 1, rotate: 0, scale: 1 }}
-          exit={{ opacity: 0, rotate: 35, scale: 0.7 }}
-          transition={{ duration: 0.22, ease: MOTION_EASE.spring }}
-          className="grid place-items-center"
+          initial={
+            reduce
+              ? { opacity: 0 }
+              : { opacity: 0, transform: "scale(0.5) rotate(-90deg)", filter: "blur(2px)" }
+          }
+          animate={{ opacity: 1, transform: "scale(1) rotate(0deg)", filter: "blur(0px)" }}
+          exit={
+            reduce
+              ? { opacity: 0 }
+              : { opacity: 0, transform: "scale(0.5) rotate(90deg)", filter: "blur(2px)" }
+          }
+          transition={spin}
+          className="col-start-1 row-start-1 grid place-items-center"
         >
           {resolved === "dark" ? (
             <Sun className="h-4 w-4" aria-hidden="true" />
@@ -659,7 +718,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <UserMenu />
           </div>
         </header>
-        <main className="flex-1 px-4 pb-[calc(2rem+var(--safe-bottom))] pt-2 sm:px-8 lg:px-12">{children}</main>
+        <main className="flex-1 px-4 pb-[calc(2rem+var(--safe-bottom))] pt-2 sm:px-8 lg:px-12">
+          <Effect
+            key={screen}
+            fade
+            slide={{ direction: "up", offset: 8 }}
+            transition={motionTransition.reveal}
+          >
+            {children}
+          </Effect>
+        </main>
         <ConfirmLeaveDialog
           open={confirmLeave}
           onCancel={() => setConfirmLeave(false)}
@@ -714,7 +782,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <motion.span
                       layoutId="nav-active-pill"
                       className="absolute inset-0 rounded-xl bg-lilac-mist"
-                      transition={{ duration: 0.3, ease: MOTION_EASE.standard }}
+                      transition={motionSpring.selection}
                       aria-hidden="true"
                     />
                   ) : null}
@@ -759,7 +827,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <motion.span
                       layoutId="nav-shortcut-active-pill"
                       className="absolute inset-0 rounded-xl bg-lilac-mist"
-                      transition={{ duration: 0.3, ease: MOTION_EASE.standard }}
+                      transition={motionSpring.selection}
                       aria-hidden="true"
                     />
                   ) : null}
@@ -803,7 +871,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <motion.span
                           layoutId="admin-active-pill"
                           className="absolute inset-0 rounded-xl bg-lilac-mist"
-                          transition={{ duration: 0.3, ease: MOTION_EASE.standard }}
+                          transition={motionSpring.selection}
                           aria-hidden="true"
                         />
                       ) : null}
@@ -846,7 +914,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <motion.span
                           layoutId="admin-active-pill"
                           className="absolute inset-0 rounded-xl bg-lilac-mist"
-                          transition={{ duration: 0.3, ease: MOTION_EASE.standard }}
+                          transition={motionSpring.selection}
                           aria-hidden="true"
                         />
                       ) : null}
@@ -912,7 +980,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     initial={{ opacity: 0, y: -6, scale: 0.94 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: -4, scale: 0.96 }}
-                    transition={{ duration: 0.2, ease: MOTION_EASE.standard }}
+                    transition={motionTransition.fade}
                     className="inline-flex items-center gap-1.5 rounded-full bg-warning/15 px-3 py-1.5 text-[11px] text-warning-ink"
                   >
                     <WifiOff className="h-3.5 w-3.5" aria-hidden="true" /> Offline
@@ -940,7 +1008,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 : "pb-[calc(6.5rem+var(--safe-bottom))] lg:pb-16"
             }`}
           >
-            {children}
+            <Effect
+              key={screen}
+              fade
+              slide={{ direction: "up", offset: 8 }}
+              transition={motionTransition.reveal}
+            >
+              {children}
+            </Effect>
           </main>
         </div>
       </div>
@@ -974,7 +1049,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <motion.span
                 layoutId="mobile-nav-pill"
                 className="absolute inset-x-1 inset-y-0.5 rounded-2xl bg-lilac-mist"
-                transition={{ duration: 0.3, ease: MOTION_EASE.spring }}
+                transition={motionSpring.selection}
                 aria-hidden="true"
               />
             ) : null}
@@ -1047,13 +1122,13 @@ function MobileNavItem({
         <motion.span
           layoutId="mobile-nav-pill"
           className="absolute inset-x-1 inset-y-0.5 rounded-2xl bg-lilac-mist"
-          transition={{ duration: 0.3, ease: MOTION_EASE.spring }}
+          transition={motionSpring.selection}
           aria-hidden="true"
         />
       ) : null}
       <motion.span
         animate={{ scale: active ? 1.04 : 1, y: active ? -1 : 0 }}
-        transition={{ duration: 0.3, ease: MOTION_EASE.spring }}
+        transition={motionSpring.selection}
         className={`relative z-10 grid h-7 w-11 place-items-center rounded-full transition-colors duration-200 ${
           active ? "text-lavender-deep" : ""
         }`}
