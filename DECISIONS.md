@@ -10,6 +10,8 @@ Choices not covered directly by `BUILD_DIRECTIVE.md` or `UI_AND_MOTION_DIRECTIVE
 - **Body / UI / Numeric font:** `Chillax` (weight `500`, sans-serif) from Fontshare (`https://api.fontshare.com/v2/css?f[]=chillax@500&display=swap`), requested by the owner and self-hosted locally in `public/fonts/Chillax-Medium.woff2` (with `.woff` fallback) so the app stays fully offline-first and low-data for mobile users with zero external font requests.
 # Frontend decisions
 
+- 2026-12-28: Access codes are optional for account creation. Email/password signup is the default path; an admin-issued code remains available as an optional validation/binding mechanism and as a separate code sign-in flow.
+
 - 2026-12-26: Built the initial frontend as a dependency-free static shell because the repository had no existing application scaffold. This keeps the visual layer lightweight and leaves backend integration boundaries clear for the next agent.
 - 2026-12-26: Used the supplied Manosque and Chillax font files through local `@font-face` declarations; no external font or service was added.
 

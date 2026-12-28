@@ -167,12 +167,12 @@ export const authApi = {
     return result;
   },
 
-  async signup(name: string, email: string, password: string, accessCode: string) {
+  async signup(name: string, email: string, password: string, accessCode?: string) {
     const result = await api<{
       user: { id: string; email: string | null; name: string } | null;
       session: AuthSession | null;
       needsEmailConfirmation: boolean;
-    }>("/api/auth/signup", { method: "POST", body: { name, email, password, access_code: accessCode } });
+    }>("/api/auth/signup", { method: "POST", body: { name, email, password, ...(accessCode ? { access_code: accessCode } : {}) } });
     if (result.session) saveStoredSession(result.session);
     return result;
   },

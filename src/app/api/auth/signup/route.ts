@@ -1,7 +1,8 @@
 /**
  * POST /api/auth/signup
- * Supabase email + password sign-up with name, email, password (8+ chars) and
- * an admin-issued access code (owner decision, see DECISIONS.md). Email
+ * Supabase email + password sign-up with name, email and password (8+ chars).
+ * An admin-issued access code is optional; when supplied it is validated and
+ * bound to the new account. Email
  * confirmation is off: the session is returned immediately so the UI can
  * offer the one-time guest-data import.
  *
@@ -27,24 +28,27 @@ export const POST = route(async (req: NextRequest) => {
 
   await enforceRateLimit(RATE_LIMITS.signUpIp, clientIp(req));
   await enforceRateLimit(RATE_LIMITS.signUpEmail, email);
-  await enforceRateLimit(RATE_LIMITS.accessCodeHash, hashAccessCode(access_code));
-
   const admin = getAdminClient();
-  const codeRow = await findAccessCodeHashByLookup(admin, hashAccessCode(access_code)).catch(() => null);
-  if (!codeRow) {
-    throw new ApiError("INVALID_ACCESS_CODE", "That access code isn't valid. Check it and try again.");
-  }
-  if (accessCodeState(codeRow) === "revoked") {
-    throw new ApiError("INVALID_ACCESS_CODE", "That access code has been revoked. Ask your department admin for a new one.");
-  }
-  if (accessCodeState(codeRow) === "expired") {
-    throw new ApiError("INVALID_ACCESS_CODE", "That access code has expired. Ask your department admin for a new one.");
-  }
-  if (codeRow.bound_user_id) {
-    throw new ApiError(
-      "INVALID_ACCESS_CODE",
-      "That access code has already been used to create an account. Ask your department admin for a new one.",
-    );
+  const codeRow = access_code
+    ? await findAccessCodeHashByLookup(admin, hashAccessCode(access_code)).catch(() => null)
+    : null;
+  if (access_code) {
+    await enforceRateLimit(RATE_LIMITS.accessCodeHash, hashAccessCode(access_code));
+    if (!codeRow) {
+      throw new ApiError("INVALID_ACCESS_CODE", "That access code isn't valid. Check it and try again.");
+    }
+    if (accessCodeState(codeRow) === "revoked") {
+      throw new ApiError("INVALID_ACCESS_CODE", "That access code has been revoked. Ask your department admin for a new one.");
+    }
+    if (accessCodeState(codeRow) === "expired") {
+      throw new ApiError("INVALID_ACCESS_CODE", "That access code has expired. Ask your department admin for a new one.");
+    }
+    if (codeRow.bound_user_id) {
+      throw new ApiError(
+        "INVALID_ACCESS_CODE",
+        "That access code has already been used to create an account. Ask your department admin for a new one.",
+      );
+    }
   }
 
   // Only `name` is read by the profile trigger; roles are never taken from metadata.
@@ -73,18 +77,20 @@ export const POST = route(async (req: NextRequest) => {
 
   // Bind the access code to the new account atomically. If another request
   // bound it in the meantime, undo the new account and report the conflict.
-  const { data: boundRows, error: bindError } = await admin
-    .from("access_codes")
-    .update({ bound_user_id: data.user.id, last_used_at: new Date().toISOString() })
-    .eq("id", codeRow.id)
-    .is("bound_user_id", null)
-    .select("id");
-  if (bindError || !boundRows || boundRows.length === 0) {
-    await admin.auth.admin.deleteUser(data.user.id).catch(() => undefined);
-    throw new ApiError(
-      "INVALID_ACCESS_CODE",
-      "That access code was just used to create another account. Ask your department admin for a new one.",
-    );
+  if (access_code && codeRow) {
+    const { data: boundRows, error: bindError } = await admin
+      .from("access_codes")
+      .update({ bound_user_id: data.user.id, last_used_at: new Date().toISOString() })
+      .eq("id", codeRow.id)
+      .is("bound_user_id", null)
+      .select("id");
+    if (bindError || !boundRows || boundRows.length === 0) {
+      await admin.auth.admin.deleteUser(data.user.id).catch(() => undefined);
+      throw new ApiError(
+        "INVALID_ACCESS_CODE",
+        "That access code was just used to create another account. Ask your department admin for a new one.",
+      );
+    }
   }
 
   // Harmless if the auth trigger already created the profile: fill the name.

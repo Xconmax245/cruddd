@@ -34,7 +34,7 @@ interface FieldErrors {
 const COPY: Record<AuthMode, { heading: string; body: string; cta: string }> = {
   signup: {
     heading: "Join the desk.",
-    body: "Create an account to sync packs, track progress, and share with classmates. Your guest packs stay on this device until you choose to import them.",
+    body: "Create an account with your email and password to sync packs, track progress, and share with classmates. An access code is optional.",
     cta: "Create account",
   },
   login: {
@@ -75,7 +75,7 @@ export function AuthScreen() {
       if (name.trim().length < 2) next.name = "Tell us your name (at least 2 characters).";
       if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) next.email = "Enter a valid email address.";
       if (password.length < LIMITS.passwordMin) next.password = `Password must be at least ${LIMITS.passwordMin} characters.`;
-      if (!codeOk) next.accessCode = "Enter the access code exactly as you received it.";
+      if (accessCode.trim() && !codeOk) next.accessCode = "Enter the access code exactly as you received it.";
     }
     if (mode === "login") {
       if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) next.email = "Enter a valid email address.";
@@ -98,7 +98,7 @@ export function AuthScreen() {
     setPending(true);
     try {
       if (mode === "signup") {
-        const result = await authApi.signup(name.trim(), email.trim().toLowerCase(), password, accessCode.trim());
+        const result = await authApi.signup(name.trim(), email.trim().toLowerCase(), password, accessCode.trim() || undefined);
         if (result.needsEmailConfirmation || !result.session) {
           setStatus(
             "Check your email to confirm your account, then log in. (If you didn't get a message, ask your admin to confirm the account.)",
@@ -319,8 +319,8 @@ export function AuthScreen() {
 
             {mode === "signup" || mode === "code" ? (
               <Field
-                label={mode === "signup" ? "Access code" : "Access code"}
-                required
+                label={mode === "code" ? "Access code" : "Access code (optional)"}
+                required={mode === "code"}
                 value={accessCode}
                 onChange={(v) => {
                   setAccessCode(v);
@@ -330,7 +330,7 @@ export function AuthScreen() {
                 placeholder="K7MQ-P9XD"
                 helper={
                   mode === "signup"
-                    ? "Ask your department admin for an access code."
+                    ? "Optional. Add one if your department admin gave you a code."
                     : needsCodeName
                       ? undefined
                       : "A new code creates your account. A used code signs you back in."

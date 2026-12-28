@@ -42,8 +42,8 @@ export const signUpSchema = z.object({
   name: nameSchema,
   email: emailSchema,
   password: passwordSchema,
-  /** Owner-requested: sign-up needs an admin-issued access code (DECISIONS.md). */
-  access_code: accessCodeFieldSchema,
+  /** Optional admin-issued code; email/password signup works without one. */
+  access_code: accessCodeFieldSchema.optional(),
 });
 
 export const accessCodeRedeemSchema = z.object({

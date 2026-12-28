@@ -110,7 +110,7 @@ Owner override of `BUILD_DIRECTIVE` §1/§3 "no invite codes" (see `DECISIONS.md
 
 - Each code is stored only as a SHA-256 hash; the plaintext (`XXXX-XXXX`, unambiguous alphabet) is shown **once** at creation.
 - A code can have an optional expiry (1–365 days) and can be revoked at any time.
-- **Sign up** requires a valid, unused access code together with name, email and password. The code is bound to the new account atomically.
+- **Sign up** requires only name, email and password. An access code is optional; when supplied, it is validated and bound to the new account atomically.
 - **Code sign-in**: on the sign-in screen, the **Code** tab takes just the code. A bound code signs the account back in (server-issued magic-link session); an unused code asks for a name and creates the account with the code as its credential.
 - Codes are rate-limited per IP and per code hash. Disabled accounts are refused even with a valid code.
 - Clients can never read or write `access_codes` directly (forced RLS, no policies, no grants); the admin list goes through the role-checked `crudd_admin_list_access_codes` RPC.

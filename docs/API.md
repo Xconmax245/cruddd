@@ -35,7 +35,7 @@ The UI should use these for instant feedback and guest mode; the server uses the
 ## Auth & profile
 
 ### `POST /api/auth/signup`
-Body: `{ name, email, password, access_code }` (password 8+, valid unused admin-issued access code). Rate-limited per IP (5/h), email (3/h) and code hash.
+Body: `{ name, email, password, access_code? }` (password 8+; `access_code` is optional, and if supplied must be a valid unused admin-issued code). Rate-limited per IP (5/h), email (3/h), and supplied code hash.
 `201`: `{ user: { id, email, name }, session: { access_token, refresh_token, expires_at }, needsEmailConfirmation: false }`. The code is bound atomically.
 `401 INVALID_ACCESS_CODE` missing/expired/revoked/already-used code. `409 CONFLICT` email already registered.
 If the Supabase project still has email confirmation on: `201 { user: null, session: null, needsEmailConfirmation: true }` → tell the user to confirm their email.
