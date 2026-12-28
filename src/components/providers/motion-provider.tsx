@@ -61,8 +61,7 @@ export function MotionAndScrollProvider({
       }
     }, 0);
 
-    const onMotionChange = () => {
-      applyMotionAttr();
+    const refreshAos = () => {
       try {
         AOS.refreshHard();
       } catch {
@@ -70,18 +69,35 @@ export function MotionAndScrollProvider({
       }
     };
 
+    const onMotionChange = () => {
+      applyMotionAttr();
+      refreshAos();
+    };
+
+    // Settings include both motion and theme preferences, so apply them together.
+    const onSettingsChange = () => {
+      applyMotionAttr();
+      applyThemeAttr();
+      refreshAos();
+    };
+
+    const onRouteChange = () => {
+      applyThemeAttr();
+      refreshAos();
+    };
+
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     const onMediaChange = () => onMotionChange();
     const colorScheme = window.matchMedia("(prefers-color-scheme: dark)");
     const onColorSchemeChange = () => applyThemeAttr();
-    window.addEventListener("crudd:settings", onMotionChange);
-    window.addEventListener("crudd:route", onMotionChange);
+    window.addEventListener("crudd:settings", onSettingsChange);
+    window.addEventListener("crudd:route", onRouteChange);
     media.addEventListener("change", onMediaChange);
     colorScheme.addEventListener("change", onColorSchemeChange);
 
     return () => {
-      window.removeEventListener("crudd:settings", onMotionChange);
-      window.removeEventListener("crudd:route", onMotionChange);
+      window.removeEventListener("crudd:settings", onSettingsChange);
+      window.removeEventListener("crudd:route", onRouteChange);
       media.removeEventListener("change", onMediaChange);
       colorScheme.removeEventListener("change", onColorSchemeChange);
     };
