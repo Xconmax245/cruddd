@@ -709,7 +709,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="intro-list mt-3 space-y-0.5" role="navigation" aria-label="Shortcuts">
             {[
-              { id: "import" as ShortcutId, label: "Paste import", icon: Upload, screen: "import" as Screen },
+              { id: "import" as ShortcutId, label: "Notes to cards", icon: Upload, screen: "import" as Screen },
               { id: "challenges" as ShortcutId, label: "Challenges", icon: Swords, screen: "challenges" as Screen },
               { id: "feedback" as ShortcutId, label: "Feedback", icon: FileText, screen: "feedback" as Screen },
             ].map((item) => {
@@ -888,7 +888,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <GooeyPlus
           actions={[
             { label: "New pack", hint: "Type cards by hand", icon: Plus, onSelect: onPlus("create") },
-            { label: "Paste notes", hint: "One line per card, fastest way", icon: Upload, onSelect: onPlus("import") },
+            { label: "Turn notes into cards", hint: "Use ChatGPT or Gemini, then paste", icon: Upload, onSelect: onPlus("import") },
             { label: "Picture card", hint: "Add an image with answer boxes", icon: ImagePlus, onSelect: onPlus("picture") },
           ]}
         />

@@ -130,7 +130,7 @@ function AuthSkeleton() {
 }
 
 export default function CruddApp() {
-  const [screen, setScreenState] = useState<Screen>("home");
+  const [screen, setScreenState] = useState<Screen>("library");
   const [params, setParams] = useState<NavParams>({});
   const [, setHistory] = useState<Array<{ screen: Screen; params: NavParams }>>([]);
   const [hydrated, setHydrated] = useState(false);

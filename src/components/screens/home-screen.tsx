@@ -151,7 +151,7 @@ export function HomeScreen() {
           </ol>
           <div className="mt-7 flex flex-wrap gap-2.5">
             <Button variant="lime" size="lg" onClick={() => navigate("import")} iconLeft={<ClipboardPaste className="h-4 w-4" />}>
-              Paste notes
+              Turn notes into cards
             </Button>
             <Button
               size="lg"
@@ -292,7 +292,7 @@ export function HomeScreen() {
       <section aria-label="Add cards" className="flex flex-wrap items-center gap-2">
         <span className="mr-1 text-xs text-ink/45">Add a pack:</span>
         <Button size="sm" variant="secondary" onClick={() => navigate("import")} iconLeft={<ClipboardPaste className="h-4 w-4" />}>
-          Paste notes
+          Turn notes into cards
         </Button>
         <Button size="sm" variant="secondary" onClick={() => navigate("create")} iconLeft={<PencilLine className="h-4 w-4" />}>
           Type by hand
@@ -437,7 +437,7 @@ export function HomeScreen() {
               <p className="mt-4 max-w-[400px] text-sm leading-6 text-ink/70">
                 {nextPack
                   ? "One short session now beats a heroic cram the night before. Start with the pack you touched last."
-                  : "Start with one lecture, one topic, or paste notes straight from your own prompt. Then study them until they stick."}
+                  : "Start with one lecture, one topic, or turn your notes into cards with ChatGPT or Gemini. Then study them until they stick."}
               </p>
             </div>
             <div className="relative mt-7 flex flex-wrap gap-3">
@@ -448,7 +448,7 @@ export function HomeScreen() {
                 </Button>
               ) : (
                 <Button onClick={() => navigate("import")}>
-                  Paste notes
+                  Turn notes into cards
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
               )}
@@ -583,7 +583,7 @@ export function HomeScreen() {
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2.5">
             <Button onClick={() => navigate("import")} iconLeft={<ClipboardPaste className="h-4 w-4" />}>
-              Paste notes
+              Turn notes into cards
             </Button>
             <Button variant="secondary" onClick={() => navigate("create")} iconLeft={<PencilLine className="h-4 w-4" />}>
               Create your first pack

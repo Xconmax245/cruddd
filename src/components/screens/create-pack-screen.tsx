@@ -441,7 +441,7 @@ export function CreatePackScreen() {
             ) : null}
             {!editingCardId ? (
               <Button variant="ghost" onClick={() => navigate("import")} iconLeft={<Upload className="h-4 w-4" />}>
-                Paste many at once
+Turn notes into cards
               </Button>
             ) : null}
           </div>

@@ -59,25 +59,90 @@ describe("parsePaste", () => {
     expect(h.lines.filter((l) => l.kind === "ignored")).toHaveLength(2);
   });
 
-  it("flags bad lines with line number and reason", () => {
-    const input = ["Q1 | A1", "missing separator here", " | answer only", "question only |", "Q | A | a | s | t | extra"].join("\n");
+  it("flags structured lines with friendly reasons", () => {
+    const input = ["Q1 | A1", "question only |", "| answer only", "Q | A | a | s | t | extra"].join("\n");
     const r = parsePaste(input);
     expect(r.cards).toHaveLength(1);
-    expect(r.errors.map((e) => e.line)).toEqual([2, 3, 4, 5]);
-    expect(r.errors[0].reasons.join(" ")).toMatch(/separator/i);
-    expect(r.errors[1].reasons.join(" ")).toMatch(/Question is required/);
-    expect(r.errors[2].reasons.join(" ")).toMatch(/Answer is required/);
-    expect(r.errors[3].reasons.join(" ")).toMatch(/many/i);
+    expect(r.errors.map((e) => e.line)).toEqual([2, 3, 4]);
+    expect(r.errors[0].reasons.join(" ")).toMatch(/needs an answer/i);
+    expect(r.errors[1].reasons.join(" ")).toMatch(/needs a question/i);
+    expect(r.errors[2].reasons.join(" ")).toMatch(/too many parts/i);
+    // Friendly wording: no format jargon in the reasons.
+    expect(r.errors.flatMap((e) => e.reasons).join(" ")).not.toMatch(/separator|field|\|/i);
   });
 
-  it("flags missing question and answer on otherwise valid lines", () => {
-    const r = parsePaste(" | Nephron | | | \nQ | | | | ");
-    expect(r.errors).toHaveLength(2);
-    expect(r.errors[0].reasons).toContain("Question is required.");
-    expect(r.errors[1].reasons).toContain("Answer is required.");
-    // Best-effort fields are returned so the user can fix the line in place.
-    expect(r.errors[0].fields.answer).toBe("Nephron");
-    expect(r.errors[1].fields.question).toBe("Q");
+  it("never guesses a missing answer", () => {
+    const r = parsePaste("Q: Which muscle abducts the arm?\nQ: What is 2 + 2?\nA: 4");
+    expect(r.cards).toHaveLength(1);
+    expect(r.cards[0]).toMatchObject({ question: "What is 2 + 2?", answer: "4" });
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0].line).toBe(1);
+    expect(r.errors[0].fields.question).toBe("Which muscle abducts the arm?");
+    expect(r.errors[0].fields.answer).toBe("");
+  });
+
+  it("accepts markdown tables, chat text, fences and headers", () => {
+    const input = [
+      "Here are your flashcards:",
+      "",
+      "```markdown",
+      "| Question | Answer | Other answers | Source | Topic |",
+      "| --- | --- | --- | --- | --- |",
+      "| What is the functional unit of the kidney? | Nephron | Renal tubule; nephronic unit | Renal physiology | Kidney |",
+      "| Which nerve supplies the diaphragm? | Phrenic nerve | C3-C5 | Gross anatomy | Thorax |",
+      "```",
+      "Let me know if you want more cards!",
+    ].join("\n");
+    const r = parsePaste(input);
+    expect(r.errors).toHaveLength(0);
+    expect(r.cards).toHaveLength(2);
+    expect(r.cards[0].answer).toBe("Nephron");
+    expect(r.cards[0].alternatives).toEqual(["Renal tubule", "nephronic unit"]);
+    expect(r.cards[1]).toMatchObject({ question: "Which nerve supplies the diaphragm?", answer: "Phrenic nerve" });
+    const reasons = r.lines.filter((l) => l.kind === "ignored").map((l) => l.reason);
+    expect(reasons).toContain("chat");
+    expect(reasons).toContain("header");
+    expect(reasons).toContain("separator");
+  });
+
+  it("accepts tabs and strips numbering and bullets", () => {
+    const input = [
+      "What is ATP?\tAdenosine triphosphate\t\tBiochemistry\tEnergy",
+      "- 1. What is the pH of blood? | 7.4 | | Physiology",
+      "2) Which organ produces insulin? | Pancreas",
+    ].join("\n");
+    const r = parsePaste(input);
+    expect(r.errors).toHaveLength(0);
+    expect(r.cards).toHaveLength(3);
+    expect(r.cards[0]).toMatchObject({ question: "What is ATP?", answer: "Adenosine triphosphate", topic: "Energy" });
+    expect(r.cards[1].question).toBe("What is the pH of blood?");
+    expect(r.cards[2].question).toBe("Which organ produces insulin?");
+  });
+
+  it("accepts Q/A pairs on separate lines and on one line", () => {
+    const input = [
+      "1. Q: What is the powerhouse of the cell?",
+      "   A: Mitochondria",
+      "2) Q: What is the pH of arterial blood? A: 7.4",
+      "Question: Which vitamin prevents scurvy?",
+      "Answer: Vitamin C",
+      "- **Q:** Which blood cells carry oxygen?",
+      "  **A:** Red blood cells",
+    ].join("\n");
+    const r = parsePaste(input);
+    expect(r.errors).toHaveLength(0);
+    expect(r.cards).toHaveLength(4);
+    expect(r.cards[0]).toMatchObject({ question: "What is the powerhouse of the cell?", answer: "Mitochondria" });
+    expect(r.cards[1]).toMatchObject({ question: "What is the pH of arterial blood?", answer: "7.4" });
+    expect(r.cards[2]).toMatchObject({ question: "Which vitamin prevents scurvy?", answer: "Vitamin C" });
+    expect(r.cards[3]).toMatchObject({ question: "Which blood cells carry oxygen?", answer: "Red blood cells" });
+  });
+
+  it("does not silently discard invalid structured lines", () => {
+    const r = parsePaste("Q1 | A1\nQ2 |\nQ3 | A3");
+    expect(r.cards).toHaveLength(2);
+    expect(r.errors).toHaveLength(1);
+    expect(r.lines.filter((l) => l.kind !== "ignored")).toHaveLength(3);
   });
 
   it("flags over-limit fields", () => {
@@ -100,13 +165,6 @@ describe("parsePaste", () => {
       topic: "topic",
     });
   });
-
-  it("does not silently discard invalid lines", () => {
-    const r = parsePaste("Q1 | A1\nbad line\nQ2 | A2");
-    expect(r.cards).toHaveLength(2);
-    expect(r.errors).toHaveLength(1);
-    expect(r.lines.filter((l) => l.kind !== "ignored")).toHaveLength(3);
-  });
 });
 
 describe("export round-trip", () => {
@@ -121,7 +179,12 @@ describe("export round-trip", () => {
     expect(exported.excludedPictureCount).toBe(0);
     const reparsed = parsePaste(exported.text);
     expect(reparsed.errors).toHaveLength(0);
-    expect(reparsed.cards).toEqual(cards.map(({ type: _drop, ...rest }) => { void _drop; return rest; }));
+    expect(reparsed.cards).toEqual(
+      cards.map(({ type: _drop, ...rest }) => {
+        void _drop;
+        return rest;
+      }),
+    );
   });
 
   it("excludes picture cards with a notice", () => {
@@ -147,12 +210,11 @@ describe("validateCardFields", () => {
 });
 
 describe("helpers", () => {
-  it("AI prompt asks for the exact format and alternative accepted answers", () => {
+  it("AI prompt asks for the short one-code-block format", () => {
     expect(AI_PROMPT).toBe(
-      "Turn my notes into flashcards. Output only lines in this format:\n" +
+      "Make flashcards from the notes I attach or send next. If I haven't sent them, ask for them. Reply only with one card per line:\n" +
         "question | answer | other accepted answers separated by ; | source | topic\n" +
-        "One fact per card. Answers of 1 to 5 words. In the third field, include any other accepted answers, synonyms, abbreviations, or spelling variants separated by ; whenever they exist; otherwise leave it empty. Never use | inside a field. Use only facts in my notes. Leave unknown fields empty.\n" +
-        "Notes: [paste here]",
+        "Short answers, one fact per card, only facts from my notes, inside one code block.",
     );
   });
 

@@ -1,483 +1,638 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
-  ArrowRight,
   Check,
-  Clipboard,
+  ClipboardPaste,
   Copy,
-  FileText,
+  ExternalLink,
+  Pencil,
+  Plus,
   Sparkles,
-  Upload,
+  Trash2,
   Wand2,
+  X,
 } from "lucide-react";
 import {
   AI_PROMPT,
-  HEADER_ROW,
+  joinAlternatives,
   parsePaste,
-  type ParsedLine,
-  type ParseResult,
+  splitAlternatives,
+  validateCardFields,
 } from "@/backend/core/paste";
-import { LIMITS } from "@/backend/core/types";
+import { LIMITS, type CardFields } from "@/backend/core/types";
 import { useApp } from "@/lib/app-context";
 import { makeId, type LocalCard, type LocalPack } from "@/lib/guest-store";
-import { BackLink, Button, Field, Label, Notice, SelectField, SwapText, toast } from "@/components/ui/primitives";
+import { BackLink, Button, Field, Label, Notice, toast } from "@/components/ui/primitives";
 import { pluralize } from "@/lib/format";
-import { MOTION_EASE } from "@/lib/motion";
-import { DissolveGhost, prefersReducedMotionNow, type InputGhost } from "@/components/motion/input-dissolve";
+import { createPackToServer } from "@/lib/remote-packs";
 
-const EXAMPLE_LINES = [
-  "What is the functional unit of the kidney? | Nephron | Renal tubule; nephronic unit | Renal physiology L4 | Renal",
-  "Which nerve supplies the diaphragm? | Phrenic nerve | C3-C5 | Gross anatomy | Thorax",
-  "What is the most abundant protein in plasma? | Albumin | | Physiology | Blood",
-].join("\n");
+const GUIDE_KEY = "crudd.createAiGuide.v1";
+
+interface DraftCard {
+  id: string;
+  question: string;
+  answer: string;
+  alternativesRaw: string;
+  source: string;
+  topic: string;
+  /** Parser flagged this line (missing part or too many parts). */
+  flagged: boolean;
+  /** Editor starts open for flagged lines. */
+  editing: boolean;
+  note?: string;
+}
+
+function draftFields(draft: DraftCard): CardFields {
+  return {
+    question: draft.question.trim(),
+    answer: draft.answer.trim(),
+    alternatives: splitAlternatives(draft.alternativesRaw),
+    source: draft.source.trim(),
+    topic: draft.topic.trim(),
+  };
+}
+
+function draftIsComplete(draft: DraftCard): boolean {
+  if (draft.flagged) return false;
+  const fields = draftFields(draft);
+  if (!fields.question || !fields.answer) return false;
+  return validateCardFields(fields).length === 0;
+}
+
+function draftFromFields(fields: CardFields): DraftCard {
+  return {
+    id: makeId("draft"),
+    question: fields.question,
+    answer: fields.answer,
+    alternativesRaw: joinAlternatives(fields.alternatives),
+    source: fields.source,
+    topic: fields.topic,
+    flagged: false,
+    editing: false,
+  };
+}
 
 export function ImportScreen() {
-  const { packs, savePack, navigate } = useApp();
-  const [raw, setRaw] = useState("");
-  const [result, setResult] = useState<ParseResult | null>(null);
-  const [targetPackId, setTargetPackId] = useState<string>(packs[0]?.id ?? "__new__");
-  const [newPackTitle, setNewPackTitle] = useState("");
-  const [newPackCourse, setNewPackCourse] = useState("");
-  const [copiedPrompt, setCopiedPrompt] = useState(false);
-  const [promptOpen, setPromptOpen] = useState(false);
-  const [fixedLine, setFixedLine] = useState<number | null>(null);
-  const [showFixed, setShowFixed] = useState(false);
-  const [pasteGhost, setPasteGhost] = useState<InputGhost | null>(null);
-  const pasteGhostKey = useRef(0);
+  const { auth, savePack, navigate, bumpData } = useApp();
 
-  const lineCount = raw.replace(/\r\n?/g, "\n").split("\n").filter((l) => l.trim() !== "").length;
+  const [stage, setStage] = useState<"start" | "preview">("start");
+  const [showGuide, setShowGuide] = useState(false);
+  const [promptCopied, setPromptCopied] = useState(false);
+  const [showPromptText, setShowPromptText] = useState(false);
+  const [fallbackOpen, setFallbackOpen] = useState(false);
+  const [rawText, setRawText] = useState("");
+  const [startError, setStartError] = useState<string | null>(null);
 
-  const handleParse = (text = raw) => {
-    const parsed = parsePaste(text);
-    setResult(parsed);
-    setShowFixed(false);
-  };
+  const [drafts, setDrafts] = useState<DraftCard[]>([]);
+  const [packTitle, setPackTitle] = useState("");
+  const [course, setCourse] = useState("");
+  const [titleError, setTitleError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const handleFixLine = (lineNumber: number, replacement: string) => {
-    const rawLines = raw.replace(/\r\n?/g, "\n").split("\n");
-    if (lineNumber >= 1 && lineNumber <= rawLines.length) {
-      rawLines[lineNumber - 1] = replacement;
-      const updated = rawLines.join("\n");
-      setRaw(updated);
-      setResult(parsePaste(updated));
-      setFixedLine(lineNumber);
-      window.setTimeout(() => setFixedLine(null), 1200);
+  // 3-step guide on first visit only.
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(GUIDE_KEY) !== "1") {
+        const id = window.setTimeout(() => setShowGuide(true), 0);
+        return () => window.clearTimeout(id);
+      }
+    } catch {
+      // Private mode: show the guide without storing the flag.
+    }
+    return undefined;
+  }, []);
+
+  const dismissGuide = () => {
+    setShowGuide(false);
+    try {
+      window.localStorage.setItem(GUIDE_KEY, "1");
+    } catch {
+      // Ignore storage errors.
     }
   };
 
-  const handleCopyPrompt = async () => {
+  const handleGetPrompt = async () => {
+    setStartError(null);
     try {
       await navigator.clipboard.writeText(AI_PROMPT);
-      setCopiedPrompt(true);
-      window.setTimeout(() => setCopiedPrompt(false), 2200);
+      setPromptCopied(true);
+      setShowPromptText(false);
       toast({ title: "Prompt copied", tone: "success" });
     } catch {
-      setPromptOpen(true);
-      toast({ title: "Select the prompt text and copy it", tone: "info" });
+      setPromptCopied(true);
+      setShowPromptText(true);
+      toast({ title: "Copy the prompt below", tone: "info" });
     }
   };
 
-  const cardCountForTarget = targetPackId === "__new__" ? 0 : (packs.find((p) => p.id === targetPackId)?.cards.length ?? 0);
-  const newTotal = cardCountForTarget + (result?.cards.length ?? 0);
-  const overLimit = newTotal > LIMITS.cardsPerPack;
+  const ingest = (text: string) => {
+    const parsed = parsePaste(text);
+    const entries: DraftCard[] = [];
+    for (const line of parsed.lines) {
+      if (line.kind === "card") {
+        entries.push(draftFromFields(line.fields));
+      } else if (line.kind === "error") {
+        entries.push({
+          ...draftFromFields(line.fields),
+          flagged: true,
+          editing: true,
+          note: line.reasons.join(" "),
+        });
+      }
+    }
+    if (entries.length === 0) {
+      setRawText(text);
+      setFallbackOpen(true);
+      setStartError("No cards found in that text. Copy the AI's whole reply (or paste your cards below) and try again.");
+      return;
+    }
+    setDrafts(entries);
+    setStartError(null);
+    setSaveError(null);
+    setTitleError(null);
+    setStage("preview");
+  };
 
-  const visibleLines = useMemo(() => {
-    if (!result) return [];
-    const all = result.lines.filter((l): l is Exclude<ParsedLine, { kind: "ignored" }> => l.kind !== "ignored");
-    if (showFixed) return all;
-    return all.filter((l) => l.kind !== "card");
-  }, [result, showFixed]);
+  const handlePasteFromClipboard = async () => {
+    setStartError(null);
+    try {
+      if (!navigator.clipboard || typeof navigator.clipboard.readText !== "function") {
+        throw new Error("clipboard unavailable");
+      }
+      const text = await navigator.clipboard.readText();
+      if (!text.trim()) {
+        setRawText("");
+        setFallbackOpen(true);
+        setStartError("Your clipboard is empty. Copy the AI's reply first, then paste it in the box below.");
+        return;
+      }
+      ingest(text);
+    } catch {
+      setFallbackOpen(true);
+      setStartError("We couldn't read your clipboard automatically. Paste the reply into the box below.");
+    }
+  };
 
-  const validCount = result?.cards.length ?? 0;
-  const errorCount = result?.errors.length ?? 0;
+  const updateDraft = (id: string, patch: Partial<DraftCard>) => {
+    setDrafts((prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)));
+  };
 
-  const canConfirm = Boolean(
-    result &&
-      validCount > 0 &&
-      errorCount === 0 &&
-      !overLimit &&
-      (targetPackId !== "__new__" || newPackTitle.trim().length > 0),
-  );
+  const finishEditing = (id: string) => {
+    setDrafts((prev) =>
+      prev.map((d) => {
+        if (d.id !== id) return d;
+        const fields = draftFields(d);
+        const ok = Boolean(fields.question && fields.answer) && validateCardFields(fields).length === 0;
+        return { ...d, flagged: ok ? false : d.flagged, editing: false, note: ok ? undefined : d.note };
+      }),
+    );
+  };
 
-  const handleConfirm = () => {
-    if (!result || !canConfirm) return;
+  const removeDraft = (id: string) => {
+    setDrafts((prev) => prev.filter((d) => d.id !== id));
+  };
+
+  const validDrafts = useMemo(() => drafts.filter(draftIsComplete), [drafts]);
+  const pendingCount = drafts.length - validDrafts.length;
+  const validCount = validDrafts.length;
+
+  const handleSave = async () => {
+    if (!packTitle.trim()) {
+      setTitleError("Give the pack a title so you can find it later.");
+      return;
+    }
+    if (validCount === 0) return;
+    setTitleError(null);
+    setSaveError(null);
+    setSaving(true);
     const now = new Date().toISOString();
-    const cards: LocalCard[] = result.cards.map((fields) => ({
+    const cards: LocalCard[] = validDrafts.map((d) => ({
       id: makeId("card"),
       type: "text",
       reversible: false,
       updatedAt: now,
-      ...fields,
+      ...draftFields(d),
     }));
+    const pack: LocalPack = {
+      id: makeId("pack"),
+      title: packTitle.trim(),
+      course: course.trim(),
+      description: "",
+      cards,
+      updatedAt: now,
+    };
 
-    if (targetPackId === "__new__") {
-      const created: LocalPack = {
-        id: makeId("pack"),
-        title: newPackTitle.trim(),
-        course: newPackCourse.trim(),
-        description: "",
-        cards,
-        updatedAt: now,
-      };
-      savePack(created);
-      toast({ title: `Created "${created.title}"`, description: `${pluralize(cards.length, "card")} imported.`, tone: "success" });
-    } else {
-      const target = packs.find((p) => p.id === targetPackId);
-      if (!target) return;
-      savePack({ ...target, cards: [...target.cards, ...cards], updatedAt: now });
-      toast({ title: `Added to "${target.title}"`, description: `${pluralize(cards.length, "card")} imported.`, tone: "success" });
+    if (auth) {
+      const result = await createPackToServer(pack, []);
+      if (!result.ok) {
+        setSaving(false);
+        setSaveError(result.message ?? "Could not save to the server. Please try again.");
+        return;
+      }
     }
+
+    savePack(pack);
+    setSaving(false);
+    bumpData();
+    toast({
+      title: `Saved "${pack.title}"`,
+      description: `${pluralize(cards.length, "card")} ready to study.`,
+      tone: "success",
+    });
     navigate("packs");
   };
 
-  return (
-    <div>
-      <BackLink onClick={() => navigate("packs")}>Back to packs</BackLink>
+  /* ------------------------------ Start screen ------------------------------ */
 
-      <Label>Add cards by pasting</Label>
-      <h1 className="mt-4 max-w-2xl font-display text-5xl leading-[0.95] tracking-[-0.04em] text-ink sm:text-6xl">
-        Paste your notes as cards.
-      </h1>
-      <p className="mt-4 max-w-lg text-sm leading-6 text-ink/60">
-        One card per line: type the question, then a vertical bar ( | ), then the answer. You can add alternative answers, a
-        source and a topic after that, but only the first two are needed. Check the preview, then save.
-      </p>
+  if (stage === "start") {
+    return (
+      <div className="max-w-2xl">
+        <BackLink onClick={() => navigate("packs")}>Back to packs</BackLink>
 
-      <div className="mt-8 grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
-        {/* --------------------------- Left column --------------------------- */}
-        <div className="space-y-4">
-          <section className="rounded-[24px] border border-border-soft bg-cloud p-6">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-sm text-ink">
-                <Clipboard className="h-4 w-4 text-lavender-deep" aria-hidden="true" />
-                The format
+        <Label>Create with AI</Label>
+        <h1 className="mt-4 font-display text-5xl leading-[0.95] tracking-[-0.04em] text-ink sm:text-6xl">
+          Turn your notes into cards
+        </h1>
+        <p className="mt-4 max-w-lg text-sm leading-6 text-ink/60">
+          Two taps: get a short prompt for ChatGPT or Gemini, then paste their reply back here as flashcards.
+        </p>
+
+        {showGuide ? (
+          <section className="mt-6 rounded-[22px] border border-lavender-deep/30 bg-lilac-mist/50 p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <Label>How it works</Label>
+                <p className="mt-1 text-xs text-ink/60">Three quick steps. This guide only shows once.</p>
               </div>
-              <Label>Question | Answer | more</Label>
+              <button
+                type="button"
+                onClick={dismissGuide}
+                className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-xs text-ink/60 hover:bg-cloud hover:text-ink"
+              >
+                Got it <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
             </div>
-            <code className="mt-4 block overflow-x-auto rounded-xl bg-ink px-4 py-3.5 text-xs leading-6 text-cloud">
-              {HEADER_ROW}
-            </code>
-            <p className="mt-3 text-xs leading-5 text-ink/55">
-              Only question and answer are required. Alternatives are separated by a semicolon ( ; ). Blank lines and a header
-              row are skipped automatically.
-            </p>
+            <ol className="mt-4 grid gap-3 sm:grid-cols-3">
+              {[
+                { icon: Sparkles, title: "1. Get the prompt", body: "Tap “Get cards from AI”. We copy it for you." },
+                { icon: Wand2, title: "2. Ask your AI", body: "Open ChatGPT or Gemini, paste the prompt, attach your notes." },
+                { icon: ClipboardPaste, title: "3. Paste the reply", body: "Copy the AI’s answer, tap “Paste my cards”, check and save." },
+              ].map((step) => (
+                <li key={step.title} className="rounded-2xl border border-border-soft bg-cloud p-4">
+                  <span className="grid h-10 w-10 place-items-center rounded-full bg-lilac-mist text-lavender-deep">
+                    <step.icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <p className="mt-3 text-sm font-medium text-ink">{step.title}</p>
+                  <p className="mt-1 text-xs leading-5 text-ink/60">{step.body}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ) : null}
 
-            <div className="mt-5">
-              <div className="mb-2 flex items-baseline justify-between">
-                <label htmlFor="paste-lines" className="text-xs text-ink/75">
-                  Step 1: paste your lines
-                </label>
-                <span className="text-[11px] tabular-nums text-ink/40">{pluralize(lineCount, "line")}</span>
+        <div className="mt-7 grid gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => void handleGetPrompt()}
+            className="flex min-h-[132px] flex-col items-start justify-between rounded-[22px] border border-border-soft bg-cloud p-5 text-left transition hover:-translate-y-0.5 hover:border-lavender-deep hover:shadow-[0_18px_38px_-24px_rgba(25,23,31,0.45)]"
+          >
+            <span className="grid h-11 w-11 place-items-center rounded-full bg-lilac-mist text-lavender-deep">
+              {promptCopied ? <Check className="h-5 w-5" aria-hidden="true" /> : <Sparkles className="h-5 w-5" aria-hidden="true" />}
+            </span>
+            <span className="mt-4 block">
+              <span className="block font-display text-2xl text-ink">Get cards from AI</span>
+              <span className="mt-1 block text-xs leading-5 text-ink/55">
+                {promptCopied ? "Prompt copied — open ChatGPT or Gemini below." : "Copies a short prompt for ChatGPT or Gemini."}
+              </span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handlePasteFromClipboard()}
+            className="flex min-h-[132px] flex-col items-start justify-between rounded-[22px] border border-lavender-deep/40 bg-lilac-mist/40 p-5 text-left transition hover:-translate-y-0.5 hover:border-lavender-deep hover:shadow-[0_18px_38px_-24px_rgba(25,23,31,0.45)]"
+          >
+            <span className="grid h-11 w-11 place-items-center rounded-full bg-cloud text-lavender-deep">
+              <ClipboardPaste className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span className="mt-4 block">
+              <span className="block font-display text-2xl text-ink">Paste my cards</span>
+              <span className="mt-1 block text-xs leading-5 text-ink/55">
+                Reads your clipboard and shows a preview straight away.
+              </span>
+            </span>
+          </button>
+        </div>
+
+        {promptCopied ? (
+          <section className="mt-5 rounded-[22px] border border-border-soft bg-cloud p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm text-ink">Copied. Open your AI app, paste, and attach your notes.</p>
+                <p className="mt-1 text-xs leading-5 text-ink/55">
+                  When it replies with your cards, copy the reply and tap “Paste my cards”.
+                </p>
               </div>
-              <div className="relative">
-                <textarea
-                  id="paste-lines"
-                  value={raw}
-                  onChange={(e) => {
-                    setRaw(e.target.value);
-                    if (result) setResult(null);
-                  }}
-                  rows={9}
-                  spellCheck={false}
-                  placeholder={EXAMPLE_LINES}
-                  className="min-h-48 w-full resize-y rounded-xl border border-border-soft bg-cloud px-4 py-3 font-mono text-[13px] leading-6 text-ink outline-none transition placeholder:text-ink/30 focus:border-lavender-deep focus:ring-4 focus:ring-lilac-mist"
-                />
-                <DissolveGhost
-                  ghost={pasteGhost}
-                  onDone={() => setPasteGhost(null)}
-                  multiline
-                  className="inset-px bg-cloud px-4 py-3 font-mono text-[13px] leading-6"
-                />
-              </div>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href="https://chatgpt.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-ink px-4 text-sm text-cloud transition hover:opacity-90"
+                >
+                  Open ChatGPT <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+                <a
+                  href="https://gemini.google.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border-soft bg-cloud px-4 text-sm text-ink transition hover:border-lavender-deep"
+                >
+                  Open Gemini <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
                 <button
                   type="button"
-                  onClick={() => {
-                    setRaw(EXAMPLE_LINES);
-                    setResult(null);
-                  }}
-                  className="group inline-flex min-h-10 items-center gap-1.5 text-xs text-ink/55 underline decoration-ink/20 underline-offset-4 hover:text-ink hover:decoration-ink"
+                  onClick={() => void handleGetPrompt()}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-xs text-ink/60 hover:text-ink"
                 >
-                  <Sparkles
-                    className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110"
-                    aria-hidden="true"
-                  />
-                  Try an example
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" /> Copy again
                 </button>
-                {raw ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (raw.trim() && !prefersReducedMotionNow()) {
-                        pasteGhostKey.current += 1;
-                        setPasteGhost({ key: pasteGhostKey.current, text: raw });
-                      } else {
-                        setPasteGhost(null);
-                      }
-                      setRaw("");
-                      setResult(null);
-                    }}
-                    className="inline-flex min-h-10 items-center text-xs text-ink/50 hover:text-error"
-                  >
-                    Clear
-                  </button>
-                ) : null}
               </div>
             </div>
+            {showPromptText ? (
+              <div className="mt-4">
+                <p className="text-xs text-ink/60">Automatic copying isn’t available here. Select and copy this prompt:</p>
+                <textarea
+                  readOnly
+                  rows={4}
+                  value={AI_PROMPT}
+                  onFocus={(e) => e.currentTarget.select()}
+                  aria-label="Prompt for your AI app"
+                  className="mt-2 w-full resize-y rounded-xl border border-border-soft bg-surface-muted px-3.5 py-3 text-xs leading-5 text-ink outline-none focus:border-lavender-deep"
+                />
+              </div>
+            ) : null}
+          </section>
+        ) : null}
 
-            <div className="mt-4">
-              <Button onClick={() => handleParse()} disabled={!raw.trim()} fullWidth size="lg">
-                <Upload className="h-4 w-4" aria-hidden="true" />
-                Check my lines
+        {startError ? (
+          <div className="mt-4">
+            <Notice tone="warning">{startError}</Notice>
+          </div>
+        ) : null}
+
+        {fallbackOpen ? (
+          <section className="mt-5 rounded-[22px] border border-border-soft bg-cloud p-5">
+            <label htmlFor="paste-cards-text" className="text-sm text-ink">
+              Paste your cards here
+            </label>
+            <p className="mt-1 text-xs leading-5 text-ink/55">
+              Paste the AI’s reply, or type one card per line as question | answer.
+            </p>
+            <textarea
+              id="paste-cards-text"
+              value={rawText}
+              onChange={(e) => setRawText(e.target.value)}
+              rows={8}
+              spellCheck={false}
+              placeholder={"What is the functional unit of the kidney? | Nephron\nWhich nerve supplies the diaphragm? | Phrenic nerve"}
+              className="mt-3 min-h-44 w-full resize-y rounded-xl border border-border-soft bg-cloud px-4 py-3 font-mono text-[13px] leading-6 text-ink outline-none transition placeholder:text-ink/30 focus:border-lavender-deep focus:ring-4 focus:ring-lilac-mist"
+            />
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setFallbackOpen(false);
+                  setStartError(null);
+                }}
+                className="min-h-10 text-xs text-ink/55 underline decoration-ink/20 underline-offset-4 hover:text-ink"
+              >
+                Close box
+              </button>
+              <Button onClick={() => ingest(rawText)} disabled={!rawText.trim()}>
+                Check my cards
               </Button>
             </div>
           </section>
+        ) : (
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setFallbackOpen(true)}
+              className="inline-flex min-h-10 items-center gap-1.5 text-xs text-ink/55 underline decoration-ink/20 underline-offset-4 hover:text-ink"
+            >
+              <ClipboardPaste className="h-3.5 w-3.5" aria-hidden="true" />
+              Paste from a box instead
+            </button>
+          </div>
+        )}
+
+        <div className="mt-7 border-t border-border-soft pt-5">
+          <p className="text-xs text-ink/50">Prefer to type them yourself? You can still add cards one at a time.</p>
+          <Button variant="ghost" className="mt-2" onClick={() => navigate("create")} iconLeft={<Plus className="h-4 w-4" />}>
+            Add cards by hand
+          </Button>
         </div>
+      </div>
+    );
+  }
 
-        {/* --------------------------- Right column -------------------------- */}
-        <div className="space-y-4">
-          <section className="rounded-[24px] border border-border-soft bg-cloud p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <Label>Step 2: check the cards</Label>
-                <h2 className="mt-2 font-display text-3xl text-ink">Does this look right?</h2>
-              </div>
-              {result ? (
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-2.5 py-1 text-[11px] text-success">
-                    <Check className="h-3 w-3" aria-hidden="true" /> {validCount} valid
-                  </span>
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] ${
-                      errorCount > 0 ? "bg-error/10 text-error" : "bg-surface-muted text-ink/50"
-                    }`}
-                  >
-                    <AlertCircle className="h-3 w-3" aria-hidden="true" /> {errorCount} flagged
-                  </span>
-                </div>
-              ) : null}
-            </div>
+  /* ------------------------------- Preview ------------------------------- */
 
-            {!result ? (
-              <div className="mt-6 flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-ink/15 px-6 py-10 text-center">
-                <FileText className="h-6 w-6 text-ink/25" aria-hidden="true" />
-                <p className="mt-3 max-w-xs text-sm leading-6 text-ink/50">
-                  Your parsed cards and any flagged lines will appear here, line by line.
-                </p>
-              </div>
-            ) : (
-              <>
-                <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink/55">
-                  <span>
-                    <SwapText text={`${validCount} valid · ${errorCount} flagged`} className="font-medium text-ink" />
-                  </span>
-                  {result.ignoredCount > 0 ? (
-                    <span>Ignored {pluralize(result.ignoredCount, "blank / fence / header line")}.</span>
+  return (
+    <div className="max-w-3xl">
+      <BackLink onClick={() => setStage("start")}>Start over</BackLink>
+
+      <Label>Preview</Label>
+      <h1 className="mt-4 font-display text-5xl leading-[0.95] tracking-[-0.04em] text-ink sm:text-6xl">
+        Does this look right?
+      </h1>
+      <p className="mt-4 max-w-lg text-sm leading-6 text-ink/60">
+        Fix or remove anything that looks off. Only cards with a question and an answer are saved.
+      </p>
+
+      {pendingCount > 0 ? (
+        <div className="mt-5">
+          <Notice tone="warning">
+            {pendingCount === 1 ? "1 line needs a look" : `${pendingCount} lines need a look`} — fix or remove{" "}
+            {pendingCount === 1 ? "it" : "them"} before saving.
+          </Notice>
+        </div>
+      ) : null}
+
+      <ul className="mt-6 space-y-2.5">
+        {drafts.map((draft, index) => {
+          const complete = draftIsComplete(draft);
+          if (draft.editing) {
+            return (
+              <li key={draft.id} className="rounded-2xl border border-border-soft bg-cloud p-4 sm:p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-xs text-ink/45 tabular-nums">Card {index + 1}</span>
+                  {draft.note ? (
+                    <span className="inline-flex items-start gap-1.5 text-xs leading-5 text-warning">
+                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      {draft.note}
+                    </span>
+                  ) : !complete ? (
+                    <span className="text-xs text-warning">Needs a look</span>
                   ) : null}
                 </div>
-
-                {visibleLines.length === 0 && validCount > 0 && errorCount === 0 ? (
-                  <Notice tone="success" className="mt-4">
-                    All {pluralize(validCount, "line")} parsed cleanly.
-                    <button
-                      type="button"
-                      onClick={() => setShowFixed(true)}
-                      className="ml-1 font-medium underline decoration-success/40 underline-offset-4 hover:decoration-success"
-                    >
-                      Show the cards
-                    </button>
-                  </Notice>
-                ) : null}
-
-                {visibleLines.length > 0 ? (
-                  <div className="mt-4 space-y-2.5">
-                    {visibleLines.map((line, idx) => (
-                      <motion.div
-                        key={`${line.kind}-${line.line}`}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: Math.min(idx * 0.03, 0.3), duration: 0.3, ease: MOTION_EASE.standard }}
-                        className={`rounded-xl border p-4 ${
-                          line.kind === "card"
-                            ? "border-success/25 bg-success/5"
-                            : fixedLine === line.line
-                              ? "border-success/50 bg-success/10"
-                              : "border-error/30 bg-error/5"
-                        }`}
-                      >
-                        <div className="flex items-start gap-3">
-                          <span className="mt-0.5 w-6 shrink-0 text-xs tabular-nums text-ink/45">{line.line}</span>
-                          <div className="min-w-0 flex-1 text-sm">
-                            {line.kind === "card" ? (
-                              <>
-                                <p className="text-ink">{line.fields.question}</p>
-                                <p className="mt-1 text-xs leading-5 text-ink/65">
-                                  <span className="text-ink/45">Answer:</span> {line.fields.answer}
-                                  {line.fields.alternatives.length > 0 ? ` · also: ${line.fields.alternatives.join("; ")}` : ""}
-                                  {line.fields.topic ? ` · ${line.fields.topic}` : ""}
-                                  {line.fields.source ? ` · ${line.fields.source}` : ""}
-                                </p>
-                              </>
-                            ) : (
-                              <div className="space-y-2">
-                                <ul className="space-y-0.5 text-xs leading-5 text-error">
-                                  {line.reasons.map((reason) => (
-                                    <li key={reason} className="flex items-start gap-1.5">
-                                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                                      {reason}
-                                    </li>
-                                  ))}
-                                </ul>
-                                <input
-                                  type="text"
-                                  key={`${line.line}-${line.raw}`}
-                                  defaultValue={line.raw}
-                                  aria-label={`Fix line ${line.line}`}
-                                  onBlur={(e) => {
-                                    if (e.target.value !== line.raw) handleFixLine(line.line, e.target.value);
-                                  }}
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter") {
-                                      e.preventDefault();
-                                      handleFixLine(line.line, (e.target as HTMLInputElement).value);
-                                    }
-                                  }}
-                                  className="min-h-11 w-full rounded-lg border border-error/40 bg-cloud px-3 font-mono text-xs text-ink outline-none focus:border-lavender-deep focus:ring-4 focus:ring-lilac-mist"
-                                />
-                                <p className="text-[11px] leading-5 text-ink/50">
-                                  Edit the line to the right format, then press Enter or tap outside to re-check it.
-                                </p>
-                              </div>
-                            )}
-                          </div>
-                          {line.kind === "card" ? (
-                            <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-                          ) : (
-                            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-error" aria-hidden="true" />
-                          )}
-                        </div>
-                      </motion.div>
-                    ))}
-                  </div>
-                ) : null}
-
-                <div className="mt-6 space-y-4 border-t border-border-soft pt-5">
-                  <SelectField
-                    label="Save imported cards into"
-                    value={targetPackId}
-                    onChange={setTargetPackId}
-                    options={[
-                      { value: "__new__", label: "Create a new pack" },
-                      ...packs.map((pack) => ({
-                        value: pack.id,
-                        label: `${pack.title} (${pluralize(pack.cards.length, "card")})`,
-                      })),
-                    ]}
+                <div className="mt-3 grid gap-3">
+                  <Field
+                    label="Question"
+                    required
+                    value={draft.question}
+                    onChange={(v) => updateDraft(draft.id, { question: v })}
+                    maxLength={LIMITS.cardQuestion}
+                    placeholder="What do you want to be asked?"
+                    multiline
+                    rows={2}
                   />
-
-                  {targetPackId === "__new__" ? (
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <Field
-                        label="New pack title"
-                        required
-                        value={newPackTitle}
-                        onChange={setNewPackTitle}
-                        placeholder="e.g. Renal physiology"
-                        maxLength={LIMITS.packTitle}
-                      />
-                      <Field
-                        label="Course"
-                        value={newPackCourse}
-                        onChange={setNewPackCourse}
-                        placeholder="e.g. Physiology"
-                        maxLength={LIMITS.packCourse}
-                      />
-                    </div>
-                  ) : null}
-
-                  {overLimit ? (
-                    <Notice tone="warning">
-                      This would bring the pack to {newTotal} cards, over the {LIMITS.cardsPerPack}-card limit. Pick another pack
-                      or create a new one.
-                    </Notice>
-                  ) : null}
-
-                  {errorCount > 0 ? (
-                    <Notice tone="warning">
-                      Fix or remove the {pluralize(errorCount, "flagged line")} before importing. Invalid lines are never
-                      silently dropped.
-                    </Notice>
-                  ) : null}
-
-                  <div className="flex flex-wrap justify-end gap-2">
-                    {result ? (
-                      <Button variant="ghost" onClick={() => setResult(null)}>
-                        Edit the paste
-                      </Button>
-                    ) : null}
-                    <Button disabled={!canConfirm} onClick={handleConfirm}>
-                      Confirm import ({validCount})
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </Button>
+                  <Field
+                    label="Answer"
+                    required
+                    value={draft.answer}
+                    onChange={(v) => updateDraft(draft.id, { answer: v })}
+                    maxLength={LIMITS.cardAnswer}
+                    placeholder="Short answer"
+                  />
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <Field
+                      label="Other accepted answers"
+                      value={draft.alternativesRaw}
+                      onChange={(v) => updateDraft(draft.id, { alternativesRaw: v })}
+                      helper="Separate with ;"
+                      placeholder="alt 1; alt 2"
+                    />
+                    <Field
+                      label="Source"
+                      value={draft.source}
+                      onChange={(v) => updateDraft(draft.id, { source: v })}
+                      maxLength={LIMITS.cardSource}
+                      placeholder="Optional"
+                    />
+                    <Field
+                      label="Topic"
+                      value={draft.topic}
+                      onChange={(v) => updateDraft(draft.id, { topic: v })}
+                      maxLength={LIMITS.cardTopic}
+                      placeholder="Optional"
+                    />
                   </div>
                 </div>
-              </>
-            )}
-          </section>
-
-          {/* Prompt utility (UI §5.10) */}
-          <section className="rounded-[24px] border border-border-soft bg-lilac-mist/50 p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <Label>Prompt for your own chatbot</Label>
-                <p className="mt-1.5 text-xs leading-5 text-ink/60">
-                  Copy this into your notes chatbot, paste your notes at the end, and bring the lines back here. It asks the AI
-                  to fill the third field with any alternative accepted answers.
-                </p>
+                <div className="mt-3 flex flex-wrap justify-end gap-2">
+                  <Button variant="ghost" onClick={() => removeDraft(draft.id)} iconLeft={<Trash2 className="h-4 w-4" />}>
+                    Remove
+                  </Button>
+                  <Button variant="secondary" onClick={() => finishEditing(draft.id)} iconLeft={<Check className="h-4 w-4" />}>
+                    Done
+                  </Button>
+                </div>
+              </li>
+            );
+          }
+          return (
+            <li
+              key={draft.id}
+              className={`flex flex-wrap items-start justify-between gap-3 rounded-2xl p-4 ${
+                complete ? "bg-surface-muted" : "border border-warning/40 bg-warning/10"
+              }`}
+            >
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="mt-0.5 w-6 shrink-0 text-xs tabular-nums text-ink/45">{index + 1}</span>
+                <div className="min-w-0">
+                  <p className="text-sm leading-6 text-ink">{draft.question || "(no question yet)"}</p>
+                  <p className="mt-0.5 text-xs leading-5 text-ink/60">
+                    {draft.answer || "(no answer yet)"}
+                    {draft.alternativesRaw ? ` · also: ${draft.alternativesRaw}` : ""}
+                    {draft.source ? ` · ${draft.source}` : ""}
+                    {draft.topic ? ` · ${draft.topic}` : ""}
+                  </p>
+                  {!complete ? <p className="mt-1 text-xs text-warning">Needs a look — tap edit to finish.</p> : null}
+                </div>
               </div>
-              <div className="flex gap-2">
-                <Button variant="secondary" onClick={() => setPromptOpen((v) => !v)} iconLeft={<Wand2 className="h-4 w-4" />}>
-                  {promptOpen ? "Hide" : "View"}
-                </Button>
-                <Button variant="secondary" onClick={() => void handleCopyPrompt()}>
-                  {copiedPrompt ? (
-                    <>
-                      <Check className="h-4 w-4 text-success" aria-hidden="true" />
-                      Copied
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-4 w-4" aria-hidden="true" />
-                      Copy prompt
-                    </>
-                  )}
-                </Button>
-              </div>
-            </div>
-            <AnimatePresence initial={false}>
-              {promptOpen ? (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  exit={{ opacity: 0, height: 0 }}
-                  transition={{ duration: 0.26, ease: MOTION_EASE.standard }}
-                  className="overflow-hidden"
+              <div className="flex shrink-0 items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => updateDraft(draft.id, { editing: true })}
+                  aria-label={`Edit card ${index + 1}`}
+                  className="grid h-11 w-11 place-items-center rounded-lg text-ink/50 transition hover:bg-lilac-mist hover:text-ink"
                 >
-                  <pre className="mt-3 whitespace-pre-wrap rounded-xl border border-border-soft bg-cloud p-3.5 text-xs leading-5 text-ink/80">
-                    {AI_PROMPT}
-                  </pre>
-                </motion.div>
-              ) : null}
-            </AnimatePresence>
-            <p className="mt-3 flex items-start gap-1.5 text-xs leading-5 text-ink/65">
-              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-lavender-deep" aria-hidden="true" />
-              Always check AI output against your lecture notes before importing. CRUDD never sends your notes anywhere.
-            </p>
-          </section>
+                  <Pencil className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeDraft(draft.id)}
+                  aria-label={`Remove card ${index + 1}`}
+                  className="grid h-11 w-11 place-items-center rounded-lg text-ink/50 transition hover:bg-error/10 hover:text-error"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <section className="mt-6 rounded-[24px] border border-border-soft bg-cloud p-5 sm:p-6">
+        <Label>Save this pack</Label>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <Field
+              label="Pack title"
+              required
+              value={packTitle}
+              onChange={(v) => {
+                setPackTitle(v);
+                if (titleError) setTitleError(null);
+              }}
+              maxLength={LIMITS.packTitle}
+              placeholder="e.g. Renal physiology"
+              error={titleError}
+            />
+          </div>
+          <Field
+            label="Course or subject"
+            value={course}
+            onChange={setCourse}
+            maxLength={LIMITS.packCourse}
+            placeholder="e.g. Physiology"
+          />
         </div>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">
+          <p className="text-xs leading-5 text-ink/55">
+            {validCount > 0 ? (
+              <>
+                <span className="font-medium text-ink">{validCount}</span> {validCount === 1 ? "card" : "cards"} ready
+                {pendingCount > 0 ? ` · ${pendingCount} still ${pendingCount === 1 ? "needs" : "need"} a look and won’t be saved.` : "."}
+              </>
+            ) : (
+              "Fix at least one card to save the pack."
+            )}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="ghost" onClick={() => setStage("start")}>
+              Paste again
+            </Button>
+            <Button onClick={() => void handleSave()} disabled={validCount === 0} loading={saving}>
+              Save {validCount} {validCount === 1 ? "card" : "cards"}
+            </Button>
+          </div>
+        </div>
+        {saveError ? (
+          <div className="mt-4">
+            <Notice tone="error">{saveError}</Notice>
+          </div>
+        ) : null}
+      </section>
+
+      <div className="mt-5">
+        <Button variant="ghost" onClick={() => navigate("create")} iconLeft={<Plus className="h-4 w-4" />}>
+          Add more cards by hand
+        </Button>
       </div>
     </div>
   );

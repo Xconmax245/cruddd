@@ -131,7 +131,7 @@ export function PacksScreen() {
 
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => navigate("import")} iconLeft={<Upload className="h-4 w-4" />}>
-            Import
+            Turn notes into cards
           </Button>
           <Button onClick={() => navigate("create")} iconLeft={<Plus className="h-4 w-4" />}>
             New pack
@@ -190,10 +190,10 @@ export function PacksScreen() {
             tone="playful"
             icon={<Layers className="h-6 w-6" aria-hidden="true" />}
             title="No packs yet. Rude."
-            body="Create a private pack from your own notes or paste formatted lines. Guest packs stay on this device, and you can export them as plain text whenever you like."
+            body="Create a private pack from your notes with ChatGPT or Gemini, or type cards by hand. Guest packs stay on this device, and you can export them as plain text whenever you like."
             action="Create your first pack"
             onAction={() => navigate("create")}
-            secondaryAction="Paste from notes"
+            secondaryAction="Turn notes into cards"
             onSecondaryAction={() => navigate("import")}
           />
         ) : filtered.length === 0 ? (
