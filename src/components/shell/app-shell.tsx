@@ -165,61 +165,75 @@ function GooeyPlus({
 }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const reduce = useShouldReduceMotion();
   const { spring, transition } = useMotionTokens();
   const gooey = useTempoTransition(spring.pop);
   const dismiss = useTempoTransition(transition.dismiss);
   const itemReveal = useTempoTransition(transition.reveal);
   const press = useTempoTransition(spring.press);
+  const screen = useApp().screen;
+
+  // Close on navigation (e.g. the user tapped a bottom-nav tab while the menu was open).
+  useEffect(() => {
+    const id = window.setTimeout(() => setOpen(false), 0);
+    return () => window.clearTimeout(id);
+  }, [screen]);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        containerRef.current?.querySelector<HTMLButtonElement>("[data-gooey-trigger]")?.focus();
+      }
     };
-    const onPointer = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) setOpen(false);
+    // pointerdown covers mouse, touch and pen and fires before a tap turns into a click.
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (containerRef.current && target && !containerRef.current.contains(target)) setOpen(false);
     };
     window.addEventListener("keydown", onKey);
-    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("pointerdown", onPointerDown, true);
+    // Focus the first action so keyboard and screen-reader users land inside the menu.
+    const focusId = window.setTimeout(() => {
+      menuRef.current?.querySelector<HTMLButtonElement>("[role='menuitem']")?.focus({ preventScroll: true });
+    }, 30);
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      window.clearTimeout(focusId);
     };
   }, [open]);
 
+  const select = (action: (typeof actions)[number]) => {
+    setOpen(false);
+    action.onSelect();
+  };
+
   return (
+    // Fixed wrapper is exactly the button's size so the button never shifts;
+    // the menu is anchored above it with absolute positioning.
     <div
       ref={containerRef}
-      className="shell-pop fixed bottom-[calc(5.5rem+var(--safe-bottom))] right-5 z-30 lg:bottom-8 lg:right-8"
+      className="shell-pop fixed bottom-[calc(5.75rem+var(--safe-bottom))] right-4 z-40 lg:bottom-8 lg:right-8"
     >
       <AnimatePresence>
         {open ? (
           <motion.div
-            initial={
-              reduce
-                ? { opacity: 0 }
-                : { opacity: 0, transform: "translateY(24px) scale(0.72)", borderRadius: 60 }
-            }
-            animate={{
-              opacity: 1,
-              transform: reduce ? "none" : "translateY(0px) scale(1)",
-              borderRadius: 26,
-            }}
+            ref={menuRef}
+            id="gooey-plus-menu"
+            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.82, borderRadius: 48 }}
+            animate={{ opacity: 1, y: 0, scale: 1, borderRadius: 26 }}
             exit={
               reduce
                 ? { opacity: 0 }
-                : {
-                    opacity: 0,
-                    transform: "translateY(20px) scale(0.78)",
-                    borderRadius: 60,
-                    transition: dismiss,
-                  }
+                : { opacity: 0, y: 14, scale: 0.86, borderRadius: 48, transition: dismiss }
             }
             transition={gooey}
             role="menu"
             aria-label="Add content"
-            className="mb-3 w-[min(19rem,calc(100vw-2.5rem))] origin-bottom-right overflow-hidden border border-border-soft bg-cloud p-2 shadow-[0_28px_64px_-20px_rgba(25,23,31,0.4)]"
+            className="absolute bottom-[calc(100%+1rem)] right-0 z-10 origin-bottom-right max-h-[min(26rem,calc(100dvh-11rem))] w-[min(19rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-[26px] border border-border-soft bg-cloud p-2 shadow-[0_28px_64px_-20px_rgba(25,23,31,0.4)]"
           >
             {actions.map((action, index) => {
               const Icon = action.icon;
@@ -228,14 +242,11 @@ function GooeyPlus({
                   key={action.label}
                   type="button"
                   role="menuitem"
-                  initial={reduce ? false : { opacity: 0, y: 12 }}
+                  initial={reduce ? false : { opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ ...itemReveal, delay: 0.06 + index * 0.05 }}
-                  onClick={() => {
-                    setOpen(false);
-                    action.onSelect();
-                  }}
-                  className="group flex min-h-[52px] w-full items-center gap-3 rounded-[18px] px-3 py-2.5 text-left transition-colors hover:bg-lilac-mist"
+                  transition={{ ...itemReveal, delay: 0.05 + index * 0.045 }}
+                  onClick={() => select(action)}
+                  className="group flex min-h-[52px] w-full touch-manipulation items-center gap-3 rounded-[18px] px-3 py-2.5 text-left transition-colors hover:bg-lilac-mist focus-visible:bg-lilac-mist focus-visible:outline-none active:bg-lilac-mist"
                 >
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px_14px_12px_14px] bg-lilac-mist text-lavender-deep transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
                     <Icon className="h-4 w-4" aria-hidden="true" strokeWidth={1.8} />
@@ -253,8 +264,8 @@ function GooeyPlus({
 
       <motion.button
         type="button"
-        whileHover={reduce ? undefined : { rotate: open ? 135 : 12 }}
-        whileTap={reduce ? undefined : { transform: "scale(0.97)", transition: press }}
+        data-gooey-trigger
+        whileTap={reduce ? undefined : { scale: 0.9, transition: press }}
         animate={{
           rotate: open ? 135 : 0,
           borderRadius: open ? "46% 54% 52% 48% / 52% 46% 54% 48%" : "30% 34% 30% 36% / 32% 30% 36% 30%",
@@ -263,8 +274,9 @@ function GooeyPlus({
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
         aria-haspopup="menu"
+        aria-controls="gooey-plus-menu"
         aria-label={open ? "Close add menu" : "Add content"}
-        className={`relative grid h-14 w-14 place-items-center text-cloud shadow-[0_14px_28px_-10px_rgba(25,23,31,0.5)] transition-colors duration-300 ${
+        className={`relative z-20 grid h-14 w-14 touch-manipulation place-items-center text-cloud shadow-[0_14px_28px_-10px_rgba(25,23,31,0.5)] transition-colors duration-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-lavender/60 ${
           open ? "bg-lavender-deep" : "bg-ink hover:bg-ink/90"
         }`}
       >
@@ -709,7 +721,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (screen === "night-before") {
     // The night-before sheet is a clean page meant to be screenshotted or
     // printed: no app chrome, no nav, the screen owns its own tiny toolbar.
-    return <div className="min-h-dvh bg-[#EFEBF8]">{children}</div>;
+    return <div className="min-h-dvh bg-[#EFEBF8] print:bg-white">{children}</div>;
   }
 
   if (isFocusScreen(screen)) {

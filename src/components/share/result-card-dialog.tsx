@@ -52,6 +52,8 @@ export function ResultCardDialog({
       setError(null);
       setStatus(null);
       setCopied(false);
+      setBlob(null);
+      setPreviewUrl(null);
     });
     void (async () => {
       let resolvedStreak = computeStreak(

@@ -419,8 +419,7 @@ function SheetSection({
   return (
     <motion.section
       initial={reduce ? { opacity: 1 } : { opacity: 0, y: 12 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.05 }}
+      animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.36, ease: MOTION_EASE.reveal }}
     >
       <div className="flex items-start gap-3">
@@ -442,8 +441,7 @@ function SheetSection({
           <motion.li
             key={card.card_ref}
             initial={reduce ? { opacity: 1 } : { opacity: 0, y: 14 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.08 }}
+            animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.34, ease: MOTION_EASE.reveal, delay: Math.min(index, 8) * 0.035 }}
             className="sheet-item rounded-2xl border border-[#E9E5EF] bg-white p-4 sm:p-5"
           >
