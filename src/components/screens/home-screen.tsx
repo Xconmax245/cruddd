@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { motion } from "motion/react";
 import {
   AlertCircle,
@@ -20,7 +20,9 @@ import {
   Trophy,
 } from "lucide-react";
 import { useApp } from "@/lib/app-context";
-import { computeStreak } from "@/backend/core/progress";
+import { computeStreak, type Scoreboard } from "@/backend/core/progress";
+import { api, type StreakResponse } from "@/lib/api";
+import { useRemote } from "@/lib/use-remote";
 import { computeLocalExamPlan } from "@/lib/guest-store";
 import { NumberPopIn } from "@/components/motion/number-pop-in";
 import { Button, Label, ProgressBar, Surface } from "@/components/ui/primitives";
@@ -28,19 +30,44 @@ import { firstName, formatDuration, greetingForNow, pluralize, resultMessage, ti
 import { MOTION_EASE } from "@/lib/motion";
 
 export function HomeScreen() {
-  const { packs, attempts, runs, review, exams, auth, navigate } = useApp();
+  const { packs, attempts, runs, review, exams, auth, navigate, dataVersion } = useApp();
 
   const today = todayLagos();
   const studyable = useMemo(() => packs.filter((p) => p.cards.length > 0), [packs]);
   const totalCards = packs.reduce((sum, pack) => sum + pack.cards.length, 0);
 
-  const streak = useMemo(
+  const localStreak = useMemo(
     () => computeStreak(attempts.map((a) => ({ typed: a.typed, answered_at: a.answeredAt })), today),
     [attempts, today],
   );
 
   const correctCount = attempts.filter((a) => a.strictCorrect).length;
-  const accuracy = attempts.length > 0 ? correctCount / attempts.length : 0;
+  const localAccuracy = attempts.length > 0 ? correctCount / attempts.length : 0;
+
+  // Signed in: use the same server-backed scoreboard and streak as the Progress
+  // page (the one source of truth), refreshing whenever dataVersion bumps. Until
+  // the first response arrives, or if the request fails, fall back to the local
+  // numbers rather than showing zeros. Guests always use the local counts.
+  const scoreboard = useRemote<{ scoreboard: Scoreboard }>(
+    () => api("/api/progress/scoreboard"),
+    [auth?.user.id, dataVersion],
+    Boolean(auth),
+  );
+  const streakRemote = useRemote<StreakResponse>(
+    () => api("/api/progress/streak"),
+    [auth?.user.id, dataVersion],
+    Boolean(auth),
+  );
+
+  const serverScoreboard = auth ? scoreboard.data?.scoreboard ?? null : null;
+  const serverStreak = auth ? streakRemote.data ?? null : null;
+
+  const streak = serverStreak
+    ? { current: serverStreak.current, longest: serverStreak.longest }
+    : { current: localStreak.current, longest: localStreak.longest };
+  const cardsStudied = serverScoreboard ? serverScoreboard.cardsAnswered : attempts.length;
+  const sessions = serverScoreboard ? serverScoreboard.runs : runs.length;
+  const accuracy = serverScoreboard ? serverScoreboard.accuracy : localAccuracy;
   const wrongCards = useMemo(() => {
     const refs = new Set<string>();
     const ok = new Set<string>();
@@ -77,6 +104,14 @@ export function HomeScreen() {
   }, [studyable, lastRun]);
 
   const nextPackCards = nextPack?.cards.length ?? 0;
+  const statsFailed = Boolean(auth) && (scoreboard.error !== null || streakRemote.error !== null);
+  const [statsRetrying, setStatsRetrying] = useState(false);
+  const retryStats = () => {
+    setStatsRetrying(true);
+    scoreboard.reload();
+    streakRemote.reload();
+    window.setTimeout(() => setStatsRetrying(false), 900);
+  };
 
   return (
     <div className="space-y-8 pb-4 sm:space-y-10">
@@ -308,7 +343,7 @@ export function HomeScreen() {
       {/* ----------------------------- Statistics --------------------------- */}
       <section
         className="grid gap-5 border-y border-border-soft py-6 sm:grid-cols-2 lg:grid-cols-4"
-        aria-label="Your stats on this device"
+        aria-label={auth ? "Your stats" : "Your stats on this device"}
       >
         <div>
           <div className="flex items-center gap-1.5">
@@ -329,10 +364,11 @@ export function HomeScreen() {
         <div className="sm:border-l sm:border-border-soft sm:pl-6">
           <Label>Cards studied</Label>
           <p className="mt-2 font-display text-5xl leading-none text-ink">
-            <NumberPopIn value={attempts.length} delay={0.05} />
+            <NumberPopIn value={cardsStudied} delay={0.05} />
           </p>
           <p className="mt-2 text-xs text-ink/55">
-            Across {pluralize(runs.length, "session")} on this device.
+            Across {pluralize(sessions, auth ? "run" : "session")}
+            {auth ? " on your account." : " on this device."}
           </p>
         </div>
 
@@ -355,6 +391,19 @@ export function HomeScreen() {
             {dueCount > 0 ? "Cards whose spaced review is due." : "Nothing due right now."}
           </p>
         </div>
+        {statsFailed ? (
+          <p className="text-xs text-ink/50 sm:col-span-2 lg:col-span-4" role="status">
+            Could not refresh your account stats, showing numbers from this device.{" "}
+            <button
+              type="button"
+              onClick={retryStats}
+              disabled={statsRetrying}
+              className="font-medium text-lavender-deep underline underline-offset-4 disabled:opacity-50"
+            >
+              {statsRetrying ? "Retrying…" : "Try again"}
+            </button>
+          </p>
+        ) : null}
       </section>
 
       {/* ------------------------ Exam countdown + last session ----------------------- */}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useScroll, useSpring } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import {
   AlertCircle,
@@ -24,6 +24,7 @@ import {
   Menu,
   Moon,
   Plus,
+  RotateCw,
   Search,
   Settings2,
   ShieldCheck,
@@ -546,6 +547,60 @@ function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () => void
 }
 
 /* ------------------------------------------------------------------ */
+/* Reload button                                                       */
+/* ------------------------------------------------------------------ */
+
+function ReloadButton() {
+  const { activeRun } = useApp();
+  const [confirm, setConfirm] = useState(false);
+  const reduce = useShouldReduceMotion();
+  const { transition } = useMotionTokens();
+  const spin = useTempoTransition(transition.spin);
+
+  // A study run in progress lives in memory until it is finished, so a hard
+  // reload would drop the remaining cards: ask first in that one case.
+  const onReload = () => {
+    if (activeRun) {
+      setConfirm(true);
+      return;
+    }
+    window.location.reload();
+  };
+
+  return (
+    <>
+      <motion.button
+        type="button"
+        onClick={onReload}
+        aria-label="Reload page"
+        title="Reload page"
+        whileTap={reduce ? undefined : { rotate: -90, scale: 0.94 }}
+        transition={spin}
+        className="grid h-11 w-11 place-items-center rounded-full border border-border-soft bg-cloud text-ink/70 transition hover:border-lavender-deep hover:text-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-lavender/40"
+      >
+        <RotateCw className="h-4 w-4" aria-hidden="true" />
+      </motion.button>
+      <Dialog
+        open={confirm}
+        onClose={() => setConfirm(false)}
+        title="Reload the page?"
+        description="You are in the middle of a study run. Reloading closes the app and drops the cards you have not reached yet. Cards you already answered stay saved."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirm(false)}>
+              Keep studying
+            </Button>
+            <Button variant="primary" onClick={() => window.location.reload()}>
+              Reload page
+            </Button>
+          </>
+        }
+      />
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Theme toggle                                                        */
 /* ------------------------------------------------------------------ */
 
@@ -683,19 +738,6 @@ function InstallButton() {
 /* Shell                                                               */
 /* ------------------------------------------------------------------ */
 
-/** Thin scroll progress bar shown along the top of the shell while a page scrolls. */
-function ScrollProgressBar() {
-  const { scrollYProgress } = useScroll();
-  const scaleX = useSpring(scrollYProgress, { stiffness: 140, damping: 26, restDelta: 0.001 });
-  return (
-    <motion.div
-      aria-hidden="true"
-      style={{ scaleX }}
-      className="crudd-scroll-progress pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px]"
-    />
-  );
-}
-
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { screen, navigate, online, auth, activeRun } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -752,6 +794,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </>
               )}
             </span>
+            <ReloadButton />
             <UserMenu />
           </div>
         </header>
@@ -779,7 +822,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-dvh bg-transparent">
-      <ScrollProgressBar />
       <div className="mx-auto flex min-h-dvh max-w-[1440px]">
         {/* Desktop sidebar */}
         <aside className="shell-intro sticky top-0 hidden h-dvh w-[236px] shrink-0 flex-col border-r border-border-soft bg-cloud/80 backdrop-blur-sm lg:flex">
@@ -1034,6 +1076,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 <Search className="h-4 w-4" aria-hidden="true" />
               </button>
+              <ReloadButton />
               <ThemeToggle />
               <InstallButton />
               <UserMenu />
