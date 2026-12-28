@@ -88,6 +88,7 @@ export function ImportScreen() {
   const [drafts, setDrafts] = useState<DraftCard[]>([]);
   const [packTitle, setPackTitle] = useState("");
   const [course, setCourse] = useState("");
+  const [reverseImported, setReverseImported] = useState(true);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -212,7 +213,7 @@ export function ImportScreen() {
     const cards: LocalCard[] = validDrafts.map((d) => ({
       id: makeId("card"),
       type: "text",
-      reversible: false,
+      reversible: reverseImported,
       updatedAt: now,
       ...draftFields(d),
     }));
@@ -602,6 +603,20 @@ export function ImportScreen() {
             placeholder="e.g. Physiology"
           />
         </div>
+        <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-xl border border-lavender/45 bg-lilac-mist/45 p-3.5">
+          <input
+            type="checkbox"
+            checked={reverseImported}
+            onChange={(event) => setReverseImported(event.target.checked)}
+            className="mt-0.5 h-4 w-4 accent-lavender-deep"
+          />
+          <span>
+            <span className="block text-sm text-ink">Allow reverse study for these cards</span>
+            <span className="mt-1 block text-xs leading-5 text-ink/55">
+              Reverse mode will show the answer and ask you to type the question. Turn this off if the imported cards only make sense one way.
+            </span>
+          </span>
+        </label>
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">
           <p className="text-xs leading-5 text-ink/55">
             {validCount > 0 ? (

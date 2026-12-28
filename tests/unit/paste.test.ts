@@ -214,7 +214,8 @@ describe("helpers", () => {
     expect(AI_PROMPT).toBe(
       "Make flashcards from the notes I attach or send next. If I haven't sent them, ask for them. Reply only with one card per line:\n" +
         "question | answer | other accepted answers separated by ; | source | topic\n" +
-        "Short answers, one fact per card, only facts from my notes, inside one code block.",
+        "Short answers, one fact per card, only facts from my notes, inside one code block.\n" +
+        "Make every question and answer clear enough to study in both directions: normal mode shows the question and asks for the answer; reverse mode shows the answer and asks for the question. Do not add extra fields or commentary.",
     );
   });
 

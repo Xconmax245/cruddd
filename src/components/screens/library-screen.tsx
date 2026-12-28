@@ -490,7 +490,7 @@ export function LibraryPackScreen({ libraryId }: { libraryId: string }) {
           </div>
         </div>
 
-        <aside className="lg:sticky lg:top-24">
+        <aside className="order-first lg:order-none lg:sticky lg:top-24">
           <Surface className="p-6">
             <Label>What you can do</Label>
             <div className="mt-4 grid gap-2.5">
