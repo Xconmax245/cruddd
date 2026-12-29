@@ -1,5 +1,7 @@
 "use client";
 
+import { playUiSound } from "@/components/providers/sensory-provider";
+
 import { useState } from "react";
 import { motion } from "motion/react";
 import {
@@ -129,7 +131,10 @@ export function LibraryScreen() {
                 type="button"
                 role="tab"
                 aria-selected={tab === t.id}
-                onClick={() => setTab(t.id)}
+                onClick={() => {
+                  if (tab !== t.id) playUiSound("navigation.tab");
+                  setTab(t.id);
+                }}
                 className={`min-h-10 rounded-[10px] px-4 text-sm transition ${
                   tab === t.id ? "bg-cloud text-ink shadow-[0_2px_8px_rgba(25,23,31,0.08)]" : "text-ink/55 hover:text-ink"
                 }`}
@@ -493,7 +498,10 @@ export function LibraryPackScreen({ libraryId }: { libraryId: string }) {
                     </div>
                     <button
                       type="button"
-                      onClick={() => setReportCard({ id: card.id, question: card.question, answer: card.answer })}
+                      onClick={() => {
+                        playUiSound("interaction.tap");
+                        setReportCard({ id: card.id, question: card.question, answer: card.answer });
+                      }}
                       aria-label={`Report an error in card ${index + 1}`}
                       className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs text-ink/45 transition hover:bg-error/8 hover:text-error"
                     >

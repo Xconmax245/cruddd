@@ -1,5 +1,7 @@
 "use client";
 
+import { playUiSound } from "@/components/providers/sensory-provider";
+
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -338,6 +340,7 @@ export function ProgressScreen({ focus }: { focus?: string }) {
                 key={s.id}
                 type="button"
                 onClick={() => {
+                  if (activeSection !== s.id) playUiSound("navigation.tab");
                   setActiveSection(s.id);
                   document.getElementById(`section-${s.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
                 }}
@@ -648,9 +651,10 @@ export function ProgressScreen({ focus }: { focus?: string }) {
                           key={pack.id}
                           type="button"
                           aria-pressed={active}
-                          onClick={() =>
-                            setExamPacks((prev) => (active ? prev.filter((v) => v !== value) : [...prev, value]))
-                          }
+                          onClick={() => {
+                            playUiSound("interaction.toggle");
+                            setExamPacks((prev) => (active ? prev.filter((v) => v !== value) : [...prev, value]));
+                          }}
                           className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-xs transition ${
                             active
                               ? "border-lavender-deep bg-lilac-mist text-ink"
@@ -718,7 +722,10 @@ export function ProgressScreen({ focus }: { focus?: string }) {
                         <Pill tone="neutral">Archived</Pill>
                         <button
                           type="button"
-                          onClick={() => void deleteExam(exam)}
+                          onClick={() => {
+                            playUiSound("interaction.tap");
+                            void deleteExam(exam);
+                          }}
                           aria-label={`Remove ${exam.name}`}
                           className="grid h-10 w-10 place-items-center rounded-lg text-ink/40 transition hover:bg-error/10 hover:text-error"
                         >
@@ -755,7 +762,10 @@ function StreakCalendar({ activeDates, today }: { activeDates: string[]; today: 
       <div className="flex items-center justify-between gap-3">
         <button
           type="button"
-          onClick={() => setWeekOffset((w) => Math.min(16, w + 1))}
+          onClick={() => {
+            playUiSound("navigation.backward");
+            setWeekOffset((w) => Math.min(16, w + 1));
+          }}
           disabled={!canGoBack}
           aria-label="Previous week"
           className="grid h-11 w-11 place-items-center rounded-full border border-border-soft text-ink/60 transition hover:border-lavender-deep hover:text-ink disabled:opacity-30"
@@ -765,7 +775,10 @@ function StreakCalendar({ activeDates, today }: { activeDates: string[]; today: 
         <SwapText text={monthLabelText} className="text-center text-sm text-ink" />
         <button
           type="button"
-          onClick={() => setWeekOffset((w) => Math.max(0, w - 1))}
+          onClick={() => {
+            playUiSound("navigation.forward");
+            setWeekOffset((w) => Math.max(0, w - 1));
+          }}
           disabled={weekOffset === 0}
           aria-label="Next week"
           className="grid h-11 w-11 place-items-center rounded-full border border-border-soft text-ink/60 transition hover:border-lavender-deep hover:text-ink disabled:opacity-30"
@@ -850,7 +863,10 @@ function ExamCard({ exam, onDelete }: { exam: ExamView; onDelete: () => void }) 
         </div>
         <button
           type="button"
-          onClick={onDelete}
+          onClick={() => {
+            playUiSound("interaction.tap");
+            onDelete();
+          }}
           aria-label={`Remove ${exam.name}`}
           className={`grid h-10 w-10 shrink-0 place-items-center rounded-full transition ${
             daysLeft <= 3 ? "text-cloud/55 hover:bg-cloud/15 hover:text-cloud" : "text-ink/40 hover:bg-error/10 hover:text-error"

@@ -1,5 +1,7 @@
 "use client";
 
+import { playUiSound } from "@/components/providers/sensory-provider";
+
 import { useMemo, useState } from "react";
 import { Check, Copy, KeyRound, Plus, Search, ShieldCheck } from "lucide-react";
 import {
@@ -235,7 +237,10 @@ export function AdminAccessCodesScreen() {
             <button
               key={item.id}
               type="button"
-              onClick={() => setStatusFilter((prev) => (prev === item.id ? "all" : item.id))}
+              onClick={() => {
+                playUiSound("interaction.toggle");
+                setStatusFilter((prev) => (prev === item.id ? "all" : item.id));
+              }}
               aria-pressed={statusFilter === item.id}
               className={`rounded-2xl border p-4 text-left transition ${
                 statusFilter === item.id
@@ -274,7 +279,10 @@ export function AdminAccessCodesScreen() {
                 type="button"
                 role="tab"
                 aria-selected={statusFilter === value}
-                onClick={() => setStatusFilter(value)}
+                onClick={() => {
+                  if (statusFilter !== value) playUiSound("navigation.tab");
+                  setStatusFilter(value);
+                }}
                 className={`min-h-9 rounded-full px-3.5 text-xs capitalize transition ${
                   statusFilter === value
                     ? "bg-ink text-cloud"

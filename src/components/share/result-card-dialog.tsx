@@ -1,5 +1,7 @@
 "use client";
 
+import { playUiSound } from "@/components/providers/sensory-provider";
+
 import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { Check, Download, Link2, MessageCircle, RefreshCw } from "lucide-react";
@@ -239,7 +241,10 @@ export function ResultCardDialog({
             </span>
             <button
               type="button"
-              onClick={() => void copyLink()}
+              onClick={() => {
+                playUiSound("interaction.tap");
+                void copyLink();
+              }}
               className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-border-soft bg-cloud px-3 text-[11px] text-ink/75 transition hover:border-lavender-deep hover:text-ink"
             >
               {copied ? <Check className="h-3 w-3 text-success" aria-hidden="true" /> : null}

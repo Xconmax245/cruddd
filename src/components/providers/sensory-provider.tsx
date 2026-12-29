@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { SensoryUIProvider, useSensoryUI } from "@/components/ui/sensory-ui/config/provider";
 import { useUserSettings } from "@/lib/local-store";
-import type { SoundCategory } from "@/components/ui/sensory-ui/config/sound-roles";
+import type { SoundCategory, SoundRole } from "@/components/ui/sensory-ui/config/sound-roles";
 
 const CATEGORIES: Record<SoundCategory, boolean> = {
   interaction: true,
@@ -18,6 +18,31 @@ const CATEGORIES: Record<SoundCategory, boolean> = {
  * so enabling the setting is not silent. Rendered inside the provider so the
  * sound context already reflects the new config.
  */
+let activePlayer: ((role: SoundRole) => void) | null = null;
+
+/**
+ * Trigger a cue outside React event props without threading a hook through
+ * every component (used by raw custom buttons in screens). Routes through the
+ * provider so the sound setting, mute and reduced-motion rules still apply.
+ */
+export function playUiSound(role: SoundRole): void {
+  activePlayer?.(role);
+}
+
+/** Keeps `playUiSound` pointed at the provider's current playback function. */
+function SoundPlayerBridge({ children }: { children: React.ReactNode }) {
+  const { playSound } = useSensoryUI();
+  useEffect(() => {
+    activePlayer = (role) => {
+      void playSound(role);
+    };
+    return () => {
+      activePlayer = null;
+    };
+  }, [playSound]);
+  return <>{children}</>;
+}
+
 function SoundEnabledChime({ enabled }: { enabled: boolean }) {
   const { playSound } = useSensoryUI();
   const wasEnabled = useRef(enabled);
@@ -51,7 +76,7 @@ export function SensoryProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       <SoundEnabledChime enabled={enabled} />
-      {children}
+      <SoundPlayerBridge>{children}</SoundPlayerBridge>
     </SensoryUIProvider>
   );
 }

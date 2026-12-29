@@ -1,5 +1,7 @@
 "use client";
 
+import { playUiSound } from "@/components/providers/sensory-provider";
+
 import { useState } from "react";
 import {
   Bell,
@@ -293,7 +295,10 @@ export function SettingsScreen() {
         <div className="intro-list mt-4 grid gap-3 sm:grid-cols-2">
           <button
             type="button"
-            onClick={() => navigate("support")}
+            onClick={() => {
+              playUiSound("interaction.tap");
+              navigate("support");
+            }}
             className="group flex min-h-[76px] items-center justify-between gap-3 rounded-[22px] border border-border-soft bg-cloud px-5 py-4 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-lavender-deep hover:shadow-[0_18px_36px_-24px_rgba(25,23,31,0.4)]"
           >
             <span>
@@ -310,7 +315,10 @@ export function SettingsScreen() {
           </button>
           <button
             type="button"
-            onClick={() => navigate("feedback")}
+            onClick={() => {
+              playUiSound("interaction.tap");
+              navigate("feedback");
+            }}
             className="group flex min-h-[76px] items-center justify-between gap-3 rounded-[22px] border border-border-soft bg-cloud px-5 py-4 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-lavender-deep hover:shadow-[0_18px_36px_-24px_rgba(25,23,31,0.4)]"
           >
             <span>
@@ -327,7 +335,10 @@ export function SettingsScreen() {
           </button>
           <button
             type="button"
-            onClick={() => setClearOpen(true)}
+            onClick={() => {
+              playUiSound("interaction.tap");
+              setClearOpen(true);
+            }}
             className="group flex min-h-[76px] items-center justify-between gap-3 rounded-[22px] border border-border-soft bg-cloud px-5 py-4 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-error/50 hover:shadow-[0_18px_36px_-24px_rgba(25,23,31,0.4)]"
           >
             <span>

@@ -1,5 +1,7 @@
 "use client";
 
+import { playUiSound } from "@/components/providers/sensory-provider";
+
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
@@ -168,7 +170,10 @@ export function PacksScreen() {
                 <button
                   key={course}
                   type="button"
-                  onClick={() => setCourseFilter(course)}
+                  onClick={() => {
+                    if (courseFilter !== course) playUiSound("navigation.tab");
+                    setCourseFilter(course);
+                  }}
                   aria-pressed={courseFilter === course}
                   className={`min-h-9 rounded-full px-3.5 text-xs transition ${
                     courseFilter === course

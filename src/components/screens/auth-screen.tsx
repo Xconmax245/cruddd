@@ -1,5 +1,7 @@
 "use client";
 
+import { playUiSound } from "@/components/providers/sensory-provider";
+
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Eye, EyeOff, Info, KeyRound, KeySquare, Mail } from "lucide-react";
@@ -290,7 +292,10 @@ export function AuthScreen() {
                   trailing={
                     <button
                       type="button"
-                      onClick={() => setShowPassword((v) => !v)}
+                      onClick={() => {
+                        playUiSound("interaction.toggle");
+                        setShowPassword((v) => !v);
+                      }}
                       aria-label={showPassword ? "Hide password" : "Show password"}
                       className="grid h-9 w-9 place-items-center rounded-full text-ink/45 transition hover:bg-surface-muted hover:text-ink"
                     >
@@ -380,6 +385,7 @@ export function AuthScreen() {
               <button
                 type="button"
                 onClick={() => {
+                  playUiSound(forgotOpen ? "overlay.collapse" : "overlay.expand");
                   setForgotOpen((v) => !v);
                   setForgotStatus(null);
                   setForgotEmail(email);

@@ -1,5 +1,7 @@
 "use client";
 
+import { playUiSound } from "@/components/providers/sensory-provider";
+
 import {
   ArrowRight,
   CheckCircle2,
@@ -60,7 +62,10 @@ function StatCard({
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={() => {
+        playUiSound("interaction.tap");
+        onClick();
+      }}
       className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 hover:border-lavender-deep hover:shadow-[0_16px_34px_-24px_rgba(25,23,31,0.45)] sm:p-5 ${
         tone === "attention" ? "border-warning/35 bg-warning/5" : "border-border-soft bg-cloud"
       }`}
@@ -160,7 +165,10 @@ export function AdminOverviewScreen() {
       actions={
         <button
           type="button"
-          onClick={overview.reload}
+          onClick={() => {
+            playUiSound("interaction.tap");
+            overview.reload();
+          }}
           className="inline-flex min-h-10 items-center gap-2 rounded-full border border-cloud/20 bg-cloud/10 px-4 text-xs text-cloud transition hover:bg-cloud/20"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -219,7 +227,10 @@ export function AdminOverviewScreen() {
               <div className="mt-4 grid gap-2.5">
                 <button
                   type="button"
-                  onClick={() => navigate("review")}
+                  onClick={() => {
+                    playUiSound("interaction.tap");
+                    navigate("review");
+                  }}
                   className="flex items-center justify-between gap-3 rounded-2xl border border-border-soft bg-cloud px-4 py-3.5 text-left transition hover:border-lavender-deep"
                 >
                   <span>
@@ -238,7 +249,10 @@ export function AdminOverviewScreen() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => navigate("reports")}
+                  onClick={() => {
+                    playUiSound("interaction.tap");
+                    navigate("reports");
+                  }}
                   className="flex items-center justify-between gap-3 rounded-2xl border border-border-soft bg-cloud px-4 py-3.5 text-left transition hover:border-lavender-deep"
                 >
                   <span>
@@ -279,7 +293,10 @@ export function AdminOverviewScreen() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => navigate("admin-users")}
+                    onClick={() => {
+                      playUiSound("interaction.tap");
+                      navigate("admin-users");
+                    }}
                     className="inline-flex min-h-9 items-center gap-1 text-xs text-ink/55 hover:text-ink"
                   >
                     All people <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -321,7 +338,10 @@ export function AdminOverviewScreen() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => navigate("admin-feedback")}
+                    onClick={() => {
+                      playUiSound("interaction.tap");
+                      navigate("admin-feedback");
+                    }}
                     className="inline-flex min-h-9 items-center gap-1 text-xs text-ink/55 hover:text-ink"
                   >
                     Open <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

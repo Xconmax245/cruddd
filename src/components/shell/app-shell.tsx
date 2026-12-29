@@ -56,6 +56,7 @@ import { isIosSafari, promptInstall, useInstallState } from "@/lib/install";
 import { localData, useUserSettings } from "@/lib/local-store";
 import { resolveThemeWithSystem, useSystemDark } from "@/lib/settings";
 import { Button, Dialog, Label, toast } from "@/components/ui/primitives";
+import { playUiSound } from "@/components/providers/sensory-provider";
 
 const DESKTOP_NAV: Array<{ id: Screen; label: string; icon: typeof Home }> = [
   { id: "home", label: "Home", icon: Home },
@@ -662,7 +663,10 @@ function SoundToggle() {
   return (
     <button
       type="button"
-      onClick={() => localData.settings.set({ ...settings, sound: next })}
+      onClick={() => {
+        playUiSound("interaction.toggle");
+        localData.settings.set({ ...settings, sound: next });
+      }}
       aria-label={label}
       aria-pressed={settings.sound}
       title={label}
@@ -692,7 +696,10 @@ function ThemeToggle() {
   return (
     <button
       type="button"
-      onClick={() => localData.settings.set({ ...settings, theme: nextTheme })}
+      onClick={() => {
+        playUiSound("interaction.tap");
+        localData.settings.set({ ...settings, theme: nextTheme });
+      }}
       aria-label={label}
       title={label}
       className="grid h-11 w-11 place-items-center rounded-full border border-border-soft bg-cloud text-ink/70 transition hover:border-lavender-deep hover:text-ink"

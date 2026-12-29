@@ -1,5 +1,7 @@
 "use client";
 
+import { playUiSound } from "@/components/providers/sensory-provider";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
@@ -506,7 +508,10 @@ function StudySetupScreen() {
                   <button
                     key={option}
                     type="button"
-                    onClick={() => setMode(option)}
+                    onClick={() => {
+                      playUiSound("interaction.tap");
+                      setMode(option);
+                    }}
                     aria-pressed={active}
                     disabled={disabled}
                     className={`flex min-h-[64px] flex-col items-start justify-center rounded-2xl border px-4 py-3 text-left transition disabled:cursor-not-allowed disabled:opacity-45 ${
@@ -533,7 +538,10 @@ function StudySetupScreen() {
               <button
                 type="button"
                 aria-pressed={countMode === "all"}
-                onClick={() => setCountMode("all")}
+                onClick={() => {
+                  playUiSound("interaction.tap");
+                  setCountMode("all");
+                }}
                 className={`min-h-11 rounded-xl border px-4 text-sm tabular-nums transition ${
                   countMode === "all" ? "border-lavender-deep bg-lilac-mist text-ink" : "border-border-soft bg-cloud text-ink/65 hover:border-ink/25"
                 }`}
@@ -546,6 +554,7 @@ function StudySetupScreen() {
                   type="button"
                   aria-pressed={countMode === "number" && count === preset}
                   onClick={() => {
+                    playUiSound("interaction.tap");
                     setCountMode("number");
                     setCardCount(String(preset));
                   }}
@@ -562,6 +571,7 @@ function StudySetupScreen() {
                 <button
                   type="button"
                   onClick={() => {
+                    playUiSound("interaction.tap");
                     setCountMode("number");
                     setCardCount(String(Math.max(1, count - 1)));
                   }}
@@ -585,6 +595,7 @@ function StudySetupScreen() {
                 <button
                   type="button"
                   onClick={() => {
+                    playUiSound("interaction.tap");
                     setCountMode("number");
                     setCardCount(String(Math.min(maxCards, count + 1)));
                   }}
@@ -614,7 +625,10 @@ function StudySetupScreen() {
                     key={opt.id}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setTimerChoice(opt.id)}
+                    onClick={() => {
+                      playUiSound("interaction.tap");
+                      setTimerChoice(opt.id);
+                    }}
                     className={`min-h-11 rounded-xl border px-4 text-sm tabular-nums transition ${
                       active ? "border-lavender-deep bg-lilac-mist text-ink" : "border-border-soft bg-cloud text-ink/65 hover:border-ink/25"
                     }`}
@@ -659,7 +673,10 @@ function StudySetupScreen() {
           <div className="mt-6 border-t border-border-soft pt-4">
             <button
               type="button"
-              onClick={() => setShowMore((v) => !v)}
+              onClick={() => {
+                playUiSound(showMore ? "overlay.collapse" : "overlay.expand");
+                setShowMore((v) => !v);
+              }}
               aria-expanded={showMore}
               className="inline-flex min-h-11 items-center gap-1.5 text-xs text-ink/55 transition hover:text-ink"
             >
@@ -687,7 +704,10 @@ function StudySetupScreen() {
                             type="button"
                             disabled={disabled}
                             aria-pressed={active}
-                            onClick={() => setOrder(option)}
+                            onClick={() => {
+                              playUiSound("interaction.tap");
+                              setOrder(option);
+                            }}
                             className={`flex min-h-11 items-center justify-between gap-2 rounded-xl border px-4 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-45 ${
                               active ? "border-lavender-deep bg-lilac-mist text-ink" : "border-border-soft bg-cloud text-ink/70 hover:border-ink/25"
                             }`}
@@ -942,7 +962,10 @@ function StudyRunScreen() {
       <div className="mb-5 flex items-center justify-between gap-3">
         <button
           type="button"
-          onClick={() => setExitOpen(true)}
+          onClick={() => {
+            playUiSound("interaction.tap");
+            setExitOpen(true);
+          }}
           className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm text-ink/55 transition hover:text-ink"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -1092,6 +1115,7 @@ function StudyRunScreen() {
                     role="radio"
                     aria-checked={confidence === "sure"}
                     onClick={() => {
+                      playUiSound("interaction.toggle");
                       setConfidence("sure");
                       setConfidenceHint(false);
                       inputRef.current?.focus();
@@ -1110,6 +1134,7 @@ function StudyRunScreen() {
                     role="radio"
                     aria-checked={confidence === "guessing"}
                     onClick={() => {
+                      playUiSound("interaction.toggle");
                       setConfidence("guessing");
                       setConfidenceHint(false);
                       inputRef.current?.focus();
@@ -1253,7 +1278,10 @@ function StudyRunScreen() {
                       {lastAttempt.strict_correct === false && !lastAttempt.overridden && !lastAttempt.timed_out && signedIn ? (
                         <button
                           type="button"
-                          onClick={handleOverride}
+                          onClick={() => {
+                            playUiSound("interaction.confirm");
+                            handleOverride();
+                          }}
                           className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg text-xs text-ink/65 underline decoration-ink/25 underline-offset-4 transition hover:text-ink hover:decoration-ink"
                         >
                           <Sparkles className="h-3.5 w-3.5 text-lavender-deep" aria-hidden="true" />

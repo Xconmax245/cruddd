@@ -1,5 +1,7 @@
 "use client";
 
+import { playUiSound } from "@/components/providers/sensory-provider";
+
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
 import {
@@ -219,7 +221,10 @@ export function NightBeforeScreen() {
         <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2 px-3 py-3 sm:px-6">
           <button
             type="button"
-            onClick={backToMistakes}
+            onClick={() => {
+              playUiSound("navigation.backward");
+              backToMistakes();
+            }}
             className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm text-[#19171F]/65 transition hover:bg-[#F0EDF5] hover:text-[#19171F]"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -235,7 +240,10 @@ export function NightBeforeScreen() {
             <span className="hidden text-[11px] text-[#19171F]/45 md:inline">Screenshot it or save as PDF</span>
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={() => {
+                playUiSound("interaction.tap");
+                window.print();
+              }}
               disabled={!sheet || total === 0}
               className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#19171F] px-4 text-sm text-[#FDFCFF] transition hover:bg-[#19171F]/90 disabled:cursor-not-allowed disabled:opacity-40"
             >
@@ -263,7 +271,10 @@ export function NightBeforeScreen() {
             {!online || cachedAt ? (
               <button
                 type="button"
-                onClick={() => setReloadKey((k) => k + 1)}
+                onClick={() => {
+                  playUiSound("interaction.tap");
+                  setReloadKey((k) => k + 1);
+                }}
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#19171F]/15 bg-white px-3 text-xs text-[#19171F] transition hover:border-[#19171F]/40"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -282,7 +293,10 @@ export function NightBeforeScreen() {
             </p>
             <button
               type="button"
-              onClick={() => setReloadKey((k) => k + 1)}
+              onClick={() => {
+                playUiSound("interaction.tap");
+                setReloadKey((k) => k + 1);
+              }}
               className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#19171F] px-4 text-sm text-[#FDFCFF]"
             >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />

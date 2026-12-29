@@ -1,5 +1,7 @@
 "use client";
 
+import { playUiSound } from "@/components/providers/sensory-provider";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
@@ -246,7 +248,10 @@ function PackPreviewStack({ cards, total }: { cards: PublicPackCard[]; total: nu
   return (
     <button
       type="button"
-      onClick={() => setPeek((prev) => !prev)}
+      onClick={() => {
+        playUiSound(peek ? "overlay.collapse" : "overlay.expand");
+        setPeek((prev) => !prev);
+      }}
       onMouseEnter={() => setPeek(true)}
       onMouseLeave={() => setPeek(false)}
       onFocus={() => setPeek(true)}

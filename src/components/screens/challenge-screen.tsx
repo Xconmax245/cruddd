@@ -1,5 +1,7 @@
 "use client";
 
+import { playUiSound } from "@/components/providers/sensory-provider";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -445,7 +447,10 @@ function ChallengeRun({
       <div className="mb-6 flex items-center justify-between gap-4">
         <button
           type="button"
-          onClick={onCancel}
+          onClick={() => {
+            playUiSound("navigation.backward");
+            onCancel();
+          }}
           className="inline-flex min-h-11 items-center gap-2 text-sm text-ink/55 transition hover:text-ink"
         >
           <X className="h-4 w-4" aria-hidden="true" />
@@ -913,7 +918,14 @@ export function ChallengesScreen() {
                   {packOptions.length === 0 ? (
                     <Notice tone="info">
                       You have no text-card packs yet. Create a pack (or copy one from the library) and come back.
-                      <button type="button" onClick={() => navigate("packs")} className="ml-1 font-medium underline underline-offset-4">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playUiSound("interaction.tap");
+                          navigate("packs");
+                        }}
+                        className="ml-1 font-medium underline underline-offset-4"
+                      >
                         Go to my packs
                       </button>
                     </Notice>

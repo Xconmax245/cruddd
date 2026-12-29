@@ -1,5 +1,7 @@
 "use client";
 
+import { playUiSound } from "@/components/providers/sensory-provider";
+
 import { useMemo, useState } from "react";
 import { motion } from "motion/react";
 import {
@@ -464,7 +466,10 @@ export function HomeScreen() {
             <div className="relative mt-6">
               <button
                 type="button"
-                onClick={() => navigate("progress", { focus: "exams" })}
+                onClick={() => {
+                  playUiSound("interaction.tap");
+                  navigate("progress", { focus: "exams" });
+                }}
                 className="inline-flex min-h-11 items-center gap-2 text-sm text-cloud underline decoration-cloud/30 underline-offset-4 transition hover:decoration-cloud"
               >
                 Open the exam plan
@@ -561,7 +566,10 @@ export function HomeScreen() {
       <section data-aos="fade-up" className="grid gap-4 sm:grid-cols-2">
         <button
           type="button"
-          onClick={() => navigate("challenges")}
+          onClick={() => {
+            playUiSound("interaction.tap");
+            navigate("challenges");
+          }}
           className="group flex items-center justify-between gap-4 rounded-[22px] border border-border-soft bg-cloud px-6 py-5 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-lavender-deep hover:shadow-[0_18px_36px_-24px_rgba(25,23,31,0.45)]"
         >
           <span>
@@ -577,7 +585,10 @@ export function HomeScreen() {
         </button>
         <button
           type="button"
-          onClick={() => navigate("progress")}
+          onClick={() => {
+            playUiSound("interaction.tap");
+            navigate("progress");
+          }}
           className="group flex items-center justify-between gap-4 rounded-[22px] border border-border-soft bg-cloud px-6 py-5 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-lavender-deep hover:shadow-[0_18px_36px_-24px_rgba(25,23,31,0.45)]"
         >
           <span>
@@ -593,7 +604,10 @@ export function HomeScreen() {
         </button>
         <button
           type="button"
-          onClick={() => navigate("leaderboard")}
+          onClick={() => {
+            playUiSound("interaction.tap");
+            navigate("leaderboard");
+          }}
           className="group flex items-center justify-between gap-4 rounded-[22px] border border-border-soft bg-cloud px-6 py-5 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-lavender-deep hover:shadow-[0_18px_36px_-24px_rgba(25,23,31,0.45)] sm:col-span-2"
         >
           <span>

@@ -1,5 +1,7 @@
 "use client";
 
+import { playUiSound } from "@/components/providers/sensory-provider";
+
 import { useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -453,7 +455,10 @@ Turn notes into cards
             Want a picture card with answer boxes?
             <button
               type="button"
-              onClick={() => navigate("picture", { picturePackId: existing?.id })}
+              onClick={() => {
+                playUiSound("interaction.tap");
+                navigate("picture", { picturePackId: existing?.id });
+              }}
               className="font-medium text-ink underline decoration-ink/30 underline-offset-4 hover:decoration-ink"
             >
               Open the picture editor
@@ -514,7 +519,10 @@ Turn notes into cards
                       {item.type === "text" ? (
                         <button
                           type="button"
-                          onClick={() => startEditCard(item)}
+                          onClick={() => {
+                            playUiSound("interaction.tap");
+                            startEditCard(item);
+                          }}
                           aria-label={`Edit card ${idx + 1}`}
                           className="grid h-11 w-11 place-items-center rounded-lg text-ink/50 transition hover:bg-lilac-mist hover:text-ink"
                         >
@@ -523,7 +531,10 @@ Turn notes into cards
                       ) : (
                         <button
                           type="button"
-                          onClick={() => navigate("picture", { picturePackId: existing?.id })}
+                          onClick={() => {
+                playUiSound("interaction.tap");
+                navigate("picture", { picturePackId: existing?.id });
+              }}
                           aria-label={`Edit picture card ${idx + 1}`}
                           className="grid h-11 w-11 place-items-center rounded-lg text-ink/50 transition hover:bg-lilac-mist hover:text-ink"
                         >
@@ -532,7 +543,10 @@ Turn notes into cards
                       )}
                       <button
                         type="button"
-                        onClick={() => setConfirmDeleteCard(item)}
+                        onClick={() => {
+                          playUiSound("interaction.tap");
+                          setConfirmDeleteCard(item);
+                        }}
                         aria-label={`Remove card ${idx + 1}`}
                         className="grid h-11 w-11 place-items-center rounded-lg text-ink/50 transition hover:bg-error/10 hover:text-error"
                       >

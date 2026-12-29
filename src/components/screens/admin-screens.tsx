@@ -1,5 +1,7 @@
 "use client";
 
+import { playUiSound } from "@/components/providers/sensory-provider";
+
 import { useMemo, useState } from "react";
 import {
   Check,
@@ -126,7 +128,10 @@ export function ReviewQueueScreen() {
             type="button"
             role="tab"
             aria-selected={status === s}
-            onClick={() => setStatus(s)}
+            onClick={() => {
+              if (status !== s) playUiSound("navigation.tab");
+              setStatus(s);
+            }}
             className={`min-h-9 rounded-full px-3.5 text-xs capitalize transition ${
               status === s ? "bg-ink text-cloud" : "border border-border-soft bg-cloud text-ink/60 hover:border-ink/30 hover:text-ink"
             }`}
@@ -325,7 +330,10 @@ export function ReportsScreen() {
             type="button"
             role="tab"
             aria-selected={status === s}
-            onClick={() => setStatus(s)}
+            onClick={() => {
+              if (status !== s) playUiSound("navigation.tab");
+              setStatus(s);
+            }}
             className={`min-h-9 rounded-full px-3.5 text-xs capitalize transition ${
               status === s ? "bg-ink text-cloud" : "border border-border-soft bg-cloud text-ink/60 hover:border-ink/30 hover:text-ink"
             }`}
@@ -526,7 +534,10 @@ export function AdminUsersScreen() {
               key={r}
               type="button"
               aria-pressed={roleFilter === r}
-              onClick={() => setRoleFilter(r)}
+              onClick={() => {
+                if (roleFilter !== r) playUiSound("navigation.tab");
+                setRoleFilter(r);
+              }}
               className={`min-h-9 rounded-full px-3.5 text-xs capitalize transition ${
                 roleFilter === r ? "bg-ink text-cloud" : "border border-border-soft bg-cloud text-ink/60 hover:border-ink/30 hover:text-ink"
               }`}
@@ -830,7 +841,10 @@ export function AdminLibraryScreen() {
               key={k.id}
               type="button"
               aria-pressed={importKind === k.id}
-              onClick={() => setImportKind(k.id)}
+              onClick={() => {
+                if (importKind !== k.id) playUiSound("navigation.tab");
+                setImportKind(k.id);
+              }}
               className={`min-h-9 rounded-full px-3.5 text-xs transition ${
                 importKind === k.id ? "bg-ink text-cloud" : "border border-border-soft bg-cloud text-ink/60 hover:border-ink/30 hover:text-ink"
               }`}
@@ -954,7 +968,10 @@ export function AdminFeedbackScreen() {
             type="button"
             role="tab"
             aria-selected={status === s}
-            onClick={() => setStatus(s)}
+            onClick={() => {
+              if (status !== s) playUiSound("navigation.tab");
+              setStatus(s);
+            }}
             className={`min-h-9 rounded-full px-3.5 text-xs capitalize transition ${
               status === s ? "bg-ink text-cloud" : "border border-border-soft bg-cloud text-ink/60 hover:border-ink/30 hover:text-ink"
             }`}

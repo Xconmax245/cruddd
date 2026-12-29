@@ -1,5 +1,7 @@
 "use client";
 
+import { playUiSound } from "@/components/providers/sensory-provider";
+
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
@@ -270,7 +272,10 @@ export function ImportScreen() {
               </div>
               <button
                 type="button"
-                onClick={dismissGuide}
+                onClick={() => {
+                  playUiSound("interaction.tap");
+                  dismissGuide();
+                }}
                 className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-xs text-ink/60 hover:bg-cloud hover:text-ink"
               >
                 Got it <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -297,7 +302,10 @@ export function ImportScreen() {
         <div className="mt-7 grid gap-3 sm:grid-cols-2">
           <button
             type="button"
-            onClick={() => void handleGetPrompt()}
+            onClick={() => {
+              playUiSound("interaction.tap");
+              void handleGetPrompt();
+            }}
             className="flex min-h-[132px] flex-col items-start justify-between rounded-[22px] border border-border-soft bg-cloud p-5 text-left transition hover:-translate-y-0.5 hover:border-lavender-deep hover:shadow-[0_18px_38px_-24px_rgba(25,23,31,0.45)]"
           >
             <span className="grid h-11 w-11 place-items-center rounded-full bg-lilac-mist text-lavender-deep">
@@ -313,7 +321,10 @@ export function ImportScreen() {
 
           <button
             type="button"
-            onClick={() => void handlePasteFromClipboard()}
+            onClick={() => {
+              playUiSound("interaction.tap");
+              void handlePasteFromClipboard();
+            }}
             className="flex min-h-[132px] flex-col items-start justify-between rounded-[22px] border border-lavender-deep/40 bg-lilac-mist/40 p-5 text-left transition hover:-translate-y-0.5 hover:border-lavender-deep hover:shadow-[0_18px_38px_-24px_rgba(25,23,31,0.45)]"
           >
             <span className="grid h-11 w-11 place-items-center rounded-full bg-cloud text-lavender-deep">
@@ -356,7 +367,10 @@ export function ImportScreen() {
                 </a>
                 <button
                   type="button"
-                  onClick={() => void handleGetPrompt()}
+                  onClick={() => {
+                    playUiSound("interaction.tap");
+                    void handleGetPrompt();
+                  }}
                   className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-xs text-ink/60 hover:text-ink"
                 >
                   <Copy className="h-3.5 w-3.5" aria-hidden="true" /> Copy again
@@ -406,6 +420,7 @@ export function ImportScreen() {
               <button
                 type="button"
                 onClick={() => {
+                  playUiSound("overlay.collapse");
                   setFallbackOpen(false);
                   setStartError(null);
                 }}
@@ -422,7 +437,10 @@ export function ImportScreen() {
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={() => setFallbackOpen(true)}
+              onClick={() => {
+                playUiSound("overlay.expand");
+                setFallbackOpen(true);
+              }}
               className="inline-flex min-h-10 items-center gap-1.5 text-xs text-ink/55 underline decoration-ink/20 underline-offset-4 hover:text-ink"
             >
               <ClipboardPaste className="h-3.5 w-3.5" aria-hidden="true" />
@@ -558,7 +576,10 @@ export function ImportScreen() {
               <div className="flex shrink-0 items-center gap-0.5">
                 <button
                   type="button"
-                  onClick={() => updateDraft(draft.id, { editing: true })}
+                  onClick={() => {
+                    playUiSound("interaction.tap");
+                    updateDraft(draft.id, { editing: true });
+                  }}
                   aria-label={`Edit card ${index + 1}`}
                   className="grid h-11 w-11 place-items-center rounded-lg text-ink/50 transition hover:bg-lilac-mist hover:text-ink"
                 >
@@ -566,7 +587,10 @@ export function ImportScreen() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => removeDraft(draft.id)}
+                  onClick={() => {
+                    playUiSound("interaction.tap");
+                    removeDraft(draft.id);
+                  }}
                   aria-label={`Remove card ${index + 1}`}
                   className="grid h-11 w-11 place-items-center rounded-lg text-ink/50 transition hover:bg-error/10 hover:text-error"
                 >
