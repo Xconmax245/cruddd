@@ -25,7 +25,6 @@ import {
   Menu,
   Moon,
   Plus,
-  RotateCw,
   Search,
   Settings2,
   Share2,
@@ -598,60 +597,6 @@ function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () => void
 }
 
 /* ------------------------------------------------------------------ */
-/* Reload button                                                       */
-/* ------------------------------------------------------------------ */
-
-function ReloadButton() {
-  const { activeRun } = useApp();
-  const [confirm, setConfirm] = useState(false);
-  const reduce = useShouldReduceMotion();
-  const { transition } = useMotionTokens();
-  const spin = useTempoTransition(transition.spin);
-
-  // A study run in progress lives in memory until it is finished, so a hard
-  // reload would drop the remaining cards: ask first in that one case.
-  const onReload = () => {
-    if (activeRun) {
-      setConfirm(true);
-      return;
-    }
-    window.location.reload();
-  };
-
-  return (
-    <>
-      <motion.button
-        type="button"
-        onClick={onReload}
-        aria-label="Reload page"
-        title="Reload page"
-        whileTap={reduce ? undefined : { rotate: -90, scale: 0.94 }}
-        transition={spin}
-        className="grid h-11 w-11 place-items-center rounded-full border border-border-soft bg-cloud text-ink/70 transition hover:border-lavender-deep hover:text-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-lavender/40"
-      >
-        <RotateCw className="h-4 w-4" aria-hidden="true" />
-      </motion.button>
-      <Dialog
-        open={confirm}
-        onClose={() => setConfirm(false)}
-        title="Reload the page?"
-        description="You are in the middle of a study run. Reloading closes the app and drops the cards you have not reached yet. Cards you already answered stay saved."
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setConfirm(false)}>
-              Keep studying
-            </Button>
-            <Button variant="primary" onClick={() => window.location.reload()}>
-              Reload page
-            </Button>
-          </>
-        }
-      />
-    </>
-  );
-}
-
-/* ------------------------------------------------------------------ */
 /* Theme toggle                                                        */
 /* ------------------------------------------------------------------ */
 
@@ -876,7 +821,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </>
               )}
             </span>
-            <ReloadButton />
             <UserMenu />
           </div>
         </header>
@@ -1127,10 +1071,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="group flex min-h-11 items-center gap-2.5 lg:hidden"
               aria-label="Go to home"
             >
-              <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-[13px_16px_13px_16px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
-                <BrandLogo size={40} />
+              <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-[12px_15px_12px_15px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
+                <BrandLogo size={36} />
               </span>
-              <span className="text-2xl tracking-[-0.06em] text-ink">crudd</span>
+              <span className="text-xl tracking-[-0.06em] text-ink">crudd</span>
             </button>
 
             <span className="hidden text-[11px] uppercase tracking-[0.18em] text-ink/40 lg:block">
@@ -1159,10 +1103,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 <Search className="h-4 w-4" aria-hidden="true" />
               </button>
-              <ReloadButton />
-              <SoundToggle />
+              <span className="hidden sm:inline-flex"><SoundToggle /></span>
               <ThemeToggle />
-              <InstallButton />
+              <span className="hidden sm:inline-flex"><InstallButton /></span>
               <UserMenu />
             </div>
           </header>
