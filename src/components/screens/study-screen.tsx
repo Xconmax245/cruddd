@@ -62,7 +62,7 @@ import {
 } from "@/components/ui/primitives";
 import { formatDuration, pluralize, resultMessage } from "@/lib/format";
 import { MOTION_EASE } from "@/lib/motion";
-import { playCue } from "@/lib/settings";
+import { useSensoryUI } from "@/components/ui/sensory-ui/config/provider";
 import type { ResultCardPayload } from "@/lib/result-card";
 import { ResultCardDialog } from "@/components/share/result-card-dialog";
 import { RatingDialog } from "@/components/modals/rating-dialog";
@@ -770,6 +770,7 @@ function orderLocally(items: StudyItem[], review: Record<string, { stage: 0 | 1 
 function StudyRunScreen() {
   const { activeRun, updateActiveRun, finishRun, navigate, auth } = useApp();
   const reduce = useReducedMotion();
+  const { playSound } = useSensoryUI();
   const [typed, setTyped] = useState("");
   const [confidence, setConfidence] = useState<Confidence | null>(null);
   const [confidenceHint, setConfidenceHint] = useState(false);
@@ -818,11 +819,11 @@ function StudyRunScreen() {
       timeoutFiredFor.current = key;
       const id = window.setTimeout(() => {
         doSubmit(typed, confidence, run.state.cardShownAt + timer * 1000 + 1);
-        playCue("incorrect");
+        void playSound("notification.warning");
       }, 0);
       return () => window.clearTimeout(id);
     }
-  }, [now, run, timer, item, typed, confidence, doSubmit]);
+  }, [now, run, timer, item, typed, confidence, doSubmit, playSound]);
 
   // Sound on result phase.
   const lastAttempt = state && state.phase === "result" ? state.attempts[state.attempts.length - 1] : null;
@@ -832,8 +833,8 @@ function StudyRunScreen() {
     if (!lastAttemptKey || !lastAttempt) return;
     if (soundedFor.current === lastAttemptKey) return;
     soundedFor.current = lastAttemptKey;
-    playCue(lastAttempt.strict_correct ? "correct" : "incorrect");
-  }, [lastAttemptKey, lastAttempt]);
+    void playSound(lastAttempt.strict_correct ? "notification.success" : "notification.warning");
+  }, [lastAttemptKey, lastAttempt, playSound]);
 
   if (!run || !state || !item) {
     return (
@@ -1328,6 +1329,14 @@ function SummaryScreen({ data }: { data: RunRecordInput | null }) {
   const promptLaunchRef = useRef<string | null>(null);
   const promptRunKey = data ? (data.state.runId ?? `${data.state.startedAt}`) : null;
   const userName = auth?.profile.name;
+  const { playSound } = useSensoryUI();
+  const heroPlayedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!data || !promptRunKey) return;
+    if (heroPlayedRef.current === promptRunKey) return;
+    heroPlayedRef.current = promptRunKey;
+    if (data.completed && data.state.attempts.length > 0) void playSound("hero.complete");
+  }, [data, promptRunKey, playSound]);
   const sharePayload = useMemo<ResultCardPayload | null>(() => {
     if (!data) return null;
     const attempts = data.state.attempts;

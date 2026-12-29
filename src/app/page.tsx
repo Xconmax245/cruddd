@@ -41,6 +41,7 @@ import { applyAttemptsToReview, makeId } from "@/lib/guest-store";
 import { pushRunToServer } from "@/lib/run-remote";
 import { flushRatingQueue } from "@/lib/rating-queue";
 import { createPackToServer } from "@/lib/remote-packs";
+import { useSensoryUI } from "@/components/ui/sensory-ui/config/provider";
 import { AppShell } from "@/components/shell/app-shell";
 import { Button, Dialog, Notice, Toaster, toast } from "@/components/ui/primitives";
 import { HomeScreen } from "@/components/screens/home-screen";
@@ -212,6 +213,7 @@ export function CruddApp(
   const exams = useGuestExams();
 
   const [online, setOnline] = useState(true);
+  const { playSound } = useSensoryUI();
 
   /* -------------------------- hydration flags ------------------------- */
   useEffect(() => {
@@ -341,20 +343,23 @@ export function CruddApp(
   const navigate = useCallback(
     (next: Screen, nextParams?: NavParams) => {
       if (SIGNED_IN_ONLY.includes(next) && !auth) {
+        void playSound("navigation.forward");
         setHistory((h) => [...h, { screen, params }].slice(-20));
         setParams({ focus: next === "review" ? "history" : undefined });
         setScreenState("auth");
         return;
       }
+      void playSound("navigation.forward");
       setHistory((h) => [...h, { screen, params }].slice(-20));
       setParams(nextParams ?? {});
       setScreenState(next);
       window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
     },
-    [screen, params, auth],
+    [screen, params, auth, playSound],
   );
 
   const goBack = useCallback(() => {
+    void playSound("navigation.backward");
     setHistory((h) => {
       if (h.length === 0) {
         setParams({});
@@ -367,7 +372,7 @@ export function CruddApp(
       return h.slice(0, -1);
     });
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-  }, []);
+  }, [playSound]);
 
   const bumpData = useCallback(() => setDataVersion((v) => v + 1), []);
 

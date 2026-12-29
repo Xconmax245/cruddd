@@ -35,6 +35,8 @@ import {
   Trophy,
   Upload,
   UserRound,
+  Volume2,
+  VolumeX,
   Wifi,
   WifiOff,
   X,
@@ -652,6 +654,31 @@ function ReloadButton() {
 /* Theme toggle                                                        */
 /* ------------------------------------------------------------------ */
 
+function SoundToggle() {
+  const settings = useUserSettings();
+  const next = !settings.sound;
+  const label = next ? "Turn sounds on" : "Turn sounds off";
+
+  return (
+    <button
+      type="button"
+      onClick={() => localData.settings.set({ ...settings, sound: next })}
+      aria-label={label}
+      aria-pressed={settings.sound}
+      title={label}
+      className={`grid h-11 w-11 place-items-center rounded-full border bg-cloud transition hover:border-lavender-deep hover:text-ink ${
+        settings.sound ? "border-lavender/60 text-lavender-deep" : "border-border-soft text-ink/55"
+      }`}
+    >
+      {settings.sound ? (
+        <Volume2 className="h-4 w-4" aria-hidden="true" />
+      ) : (
+        <VolumeX className="h-4 w-4" aria-hidden="true" />
+      )}
+    </button>
+  );
+}
+
 function ThemeToggle() {
   const settings = useUserSettings();
   const systemDark = useSystemDark();
@@ -1126,6 +1153,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Search className="h-4 w-4" aria-hidden="true" />
               </button>
               <ReloadButton />
+              <SoundToggle />
               <ThemeToggle />
               <InstallButton />
               <UserMenu />

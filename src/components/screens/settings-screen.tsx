@@ -26,7 +26,7 @@ import {
 import { ApiClientError, authApi } from "@/lib/api";
 import { useApp } from "@/lib/app-context";
 import { localData, useUserSettings } from "@/lib/local-store";
-import { playCue, prefersReducedMotion, resolveThemeWithSystem, useSystemDark } from "@/lib/settings";
+import { prefersReducedMotion, resolveThemeWithSystem, useSystemDark } from "@/lib/settings";
 import { Button, Dialog, Label, Notice, Segmented, Surface, Toggle, toast } from "@/components/ui/primitives";
 import { promptInstall, useInstallState } from "@/lib/install";
 
@@ -171,20 +171,30 @@ export function SettingsScreen() {
         <Surface className="mt-4 grid gap-6 p-5 sm:p-6">
           <Toggle
             checked={settings.sound}
-            onChange={(next) => {
-              localData.settings.set({ ...settings, sound: next });
-              if (next) playCue("complete");
-            }}
-            label="Answer sounds"
-            description="Soft chimes for correct, incorrect and finished cards. Off by default."
+            onChange={(next) => localData.settings.set({ ...settings, sound: next })}
+            label="Interface sounds"
+            description="Subtle taps, navigation cues, answer feedback and a completion note across the app. Switch off any time — here or from the header."
           />
           {settings.sound ? (
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" onClick={() => playCue("correct")} iconLeft={<Volume2 className="h-3.5 w-3.5" />}>
-                Test correct
+              <Button
+                size="sm"
+                variant="secondary"
+                sound="notification.success"
+                iconLeft={<Volume2 className="h-3.5 w-3.5" />}
+              >
+                Test success
               </Button>
-              <Button size="sm" variant="secondary" onClick={() => playCue("incorrect")} iconLeft={<VolumeX className="h-3.5 w-3.5" />}>
-                Test incorrect
+              <Button
+                size="sm"
+                variant="secondary"
+                sound="notification.warning"
+                iconLeft={<VolumeX className="h-3.5 w-3.5" />}
+              >
+                Test warning
+              </Button>
+              <Button size="sm" variant="secondary" sound="hero.complete">
+                Test completion
               </Button>
             </div>
           ) : null}

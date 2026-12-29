@@ -31,6 +31,8 @@ import {
   useTempoTransition,
 } from "@/lib/motion";
 import { DissolveGhost, type InputGhost } from "@/components/motion/input-dissolve";
+import { useSensoryUI } from "@/components/ui/sensory-ui/config/provider";
+import type { SoundRole } from "@/components/ui/sensory-ui/config/sound-roles";
 
 /* ------------------------------------------------------------------ */
 /* Typography helpers                                                   */
@@ -123,6 +125,8 @@ export interface ButtonProps
   iconRight?: ReactNode;
   fullWidth?: boolean;
   ariaLabel?: string;
+  /** Sensory UI role played on click. Defaults to a light tap; pass false to silence. */
+  sound?: SoundRole | false;
   children?: ReactNode;
 }
 
@@ -139,12 +143,14 @@ export function Button({
   iconLeft,
   iconRight,
   fullWidth = false,
+  sound = "interaction.tap",
   ...rest
 }: ButtonProps) {
   const isDisabled = disabled || loading;
   const reduce = useShouldReduceMotion();
   const { spring } = useMotionTokens();
   const press = useTempoTransition(spring.press);
+  const { playSound } = useSensoryUI();
   return (
     <motion.button
       type={type}
@@ -152,7 +158,10 @@ export function Button({
       whileTap={isDisabled ? undefined : { transform: `scale(${reduce ? 1 : 0.97})` }}
       transition={press}
       disabled={isDisabled}
-      onClick={onClick}
+      onClick={(event) => {
+        if (sound) void playSound(sound);
+        onClick?.(event);
+      }}
       aria-label={ariaLabel}
       aria-busy={loading || undefined}
       className={`inline-flex shrink-0 select-none items-center justify-center font-medium transition-colors duration-200 active:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lavender-deep disabled:cursor-not-allowed disabled:opacity-40 ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${fullWidth ? "w-full" : ""} ${className}`}
@@ -489,6 +498,7 @@ export function Segmented<T extends string>({
   label: string;
   className?: string;
 }) {
+  const { playSound } = useSensoryUI();
   return (
     <div role="radiogroup" aria-label={label} className={`flex rounded-[14px] bg-surface-muted p-1 ${className}`}>
       {options.map((option) => {
@@ -499,7 +509,10 @@ export function Segmented<T extends string>({
             type="button"
             role="radio"
             aria-checked={active}
-            onClick={() => onChange(option.value)}
+            onClick={() => {
+              if (!active) void playSound("navigation.tab");
+              onChange(option.value);
+            }}
             className={`relative flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-[10px] px-3 text-sm transition-colors duration-200 ${
               active ? "text-ink" : "text-ink/55 hover:text-ink"
             }`}
@@ -538,6 +551,7 @@ export function Toggle({
 }) {
   const generatedId = useId();
   const id = idProp ?? generatedId;
+  const { playSound } = useSensoryUI();
   return (
     <div className="flex items-start justify-between gap-4">
       <div className="min-w-0">
@@ -552,7 +566,10 @@ export function Toggle({
         role="switch"
         aria-checked={checked}
         aria-label={label}
-        onClick={() => onChange(!checked)}
+        onClick={() => {
+          void playSound("interaction.toggle");
+          onChange(!checked);
+        }}
         className={`relative mt-0.5 h-7 w-12 shrink-0 rounded-full transition-colors duration-200 ${
           checked ? "bg-lavender-deep" : "bg-ink/15"
         }`}
@@ -659,6 +676,22 @@ export function Toaster() {
   const { spring, transition } = useMotionTokens();
   const enter = useTempoTransition(spring.toast);
   const exit = useTempoTransition(transition.dismiss);
+  const { playSound } = useSensoryUI();
+  const seenToasts = useRef<Set<number>>(new Set());
+  useEffect(() => {
+    for (const item of items) {
+      if (seenToasts.current.has(item.id)) continue;
+      seenToasts.current.add(item.id);
+      // Toast errors get a gentle warning instead of a punishing error buzz.
+      const role: SoundRole =
+        item.tone === "success"
+          ? "notification.success"
+          : item.tone === "error"
+            ? "notification.warning"
+            : "notification.info";
+      void playSound(role);
+    }
+  }, [items, playSound]);
   return (
     <div
       aria-live="polite"
@@ -747,6 +780,14 @@ export function Dialog({
   const dialogSpring = useTempoTransition(spring.dialog);
   const overlay = useTempoTransition(transition.overlay);
   const dismiss = useTempoTransition(transition.dismiss);
+  const { playSound } = useSensoryUI();
+  const wasOpen = useRef(false);
+
+  useEffect(() => {
+    if (wasOpen.current === open) return;
+    wasOpen.current = open;
+    void playSound(open ? "overlay.open" : "overlay.close");
+  }, [open, playSound]);
 
   useEffect(() => {
     if (!open) return;

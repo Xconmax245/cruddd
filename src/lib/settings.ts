@@ -10,7 +10,7 @@ import { useSyncExternalStore } from "react";
 export type ThemeSetting = "system" | "light" | "dark";
 
 export interface UserSettings {
-  /** Play short, soft cues on correct / incorrect answers. */
+  /** Play interface sounds (taps, navigation, answer feedback, completion) via sensory-ui. */
   sound: boolean;
   /** "system" follows prefers-reduced-motion; "full" always animates; "reduced" always settles. */
   motion: "system" | "full" | "reduced";
@@ -19,7 +19,7 @@ export interface UserSettings {
 }
 
 const KEY = "crudd.settings.v1";
-export const DEFAULT_SETTINGS: UserSettings = { sound: false, motion: "system", theme: "system" };
+export const DEFAULT_SETTINGS: UserSettings = { sound: true, motion: "system", theme: "system" };
 
 let cached: UserSettings | null = null;
 
@@ -40,7 +40,7 @@ export function loadSettings(): UserSettings {
     if (parsed && typeof parsed === "object") {
       const obj = parsed as Partial<UserSettings>;
       cached = {
-        sound: obj.sound === true,
+        sound: obj.sound !== false,
         motion: obj.motion === "full" || obj.motion === "reduced" ? obj.motion : "system",
         theme: obj.theme === "light" || obj.theme === "dark" ? obj.theme : "system",
       };
@@ -114,45 +114,3 @@ export function prefersReducedMotion(setting: UserSettings["motion"] = loadSetti
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-/* ------------------------------------------------------------------ */
-/* Sound cues: tiny WebAudio chimes, no audio files, fail silently.   */
-/* ------------------------------------------------------------------ */
-
-let audioCtx: AudioContext | null = null;
-
-function getAudioContext(): AudioContext | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const Ctor =
-      window.AudioContext ??
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctor) return null;
-    if (!audioCtx) audioCtx = new Ctor();
-    if (audioCtx.state === "suspended") void audioCtx.resume();
-    return audioCtx;
-  } catch {
-    return null;
-  }
-}
-
-export function playCue(kind: "correct" | "incorrect" | "complete"): void {
-  if (!loadSettings().sound) return;
-  const ctx = getAudioContext();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const notes = kind === "correct" ? [660, 880] : kind === "incorrect" ? [220, 180] : [523, 659, 784];
-  notes.forEach((freq, i) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = kind === "incorrect" ? "triangle" : "sine";
-    osc.frequency.value = freq;
-    const start = now + i * 0.075;
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(0.06, start + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(start);
-    osc.stop(start + 0.24);
-  });
-}

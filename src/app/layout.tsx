@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { MotionAndScrollProvider } from "@/components/providers/motion-provider";
+import { SensoryProvider } from "@/components/providers/sensory-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -44,7 +45,9 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
       <body className="min-h-dvh bg-cloud font-sans text-ink antialiased selection:bg-lavender selection:text-ink">
-        <MotionAndScrollProvider>{children}</MotionAndScrollProvider>
+        <SensoryProvider>
+          <MotionAndScrollProvider>{children}</MotionAndScrollProvider>
+        </SensoryProvider>
       </body>
     </html>
   );
