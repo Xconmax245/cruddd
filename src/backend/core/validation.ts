@@ -71,6 +71,10 @@ export const loginSchema = z.object({
   password: z.string({ required_error: "Password is required." }).min(1, "Password is required.").max(200),
 });
 
+export const refreshSessionSchema = z.object({
+  refresh_token: z.string({ required_error: "Refresh token is required." }).min(1, "Refresh token is required.").max(4096),
+});
+
 export const changePasswordSchema = z.object({
   current_password: z.string().min(1, "Current password is required.").max(200),
   new_password: passwordSchema,

@@ -8,6 +8,7 @@ import {
   Copy,
   Flag,
   Library,
+  MessageCircle,
   Search,
   Send,
   Sparkles,
@@ -32,6 +33,7 @@ import {
 } from "@/components/ui/primitives";
 import { formatShortDate, pluralize, timeAgo } from "@/lib/format";
 import { SubmitPackDialog } from "@/components/screens/submit-pack-dialog";
+import { copyToClipboard, publicPackUrl, whatsappPublicPackUrl } from "@/lib/public-link";
 
 function friendly(err: unknown): string {
   return err instanceof ApiClientError ? err.message : "Something went wrong. Please try again.";
@@ -349,6 +351,7 @@ export function LibraryPackScreen({ libraryId }: { libraryId: string }) {
   const { auth, navigate } = useApp();
   const [copied, setCopied] = useState(false);
   const [copying, setCopying] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [reportCard, setReportCard] = useState<{ id: string; question: string; answer: string } | null>(null);
 
   const detail = useRemote<LibraryDetail>(() => api(`/api/library/${libraryId}`), [libraryId], Boolean(auth));
@@ -400,6 +403,21 @@ export function LibraryPackScreen({ libraryId }: { libraryId: string }) {
 
   const handleStudy = () => {
     navigate("setup", { packId: `lib:${data.library_pack_id}` });
+  };
+
+  const handleCopyPublicLink = async () => {
+    const ok = await copyToClipboard(publicPackUrl(data.library_pack_id));
+    if (!ok) {
+      toast({ title: "Copy failed", description: publicPackUrl(data.library_pack_id), tone: "info" });
+      return;
+    }
+    setLinkCopied(true);
+    window.setTimeout(() => setLinkCopied(false), 2000);
+    toast({
+      title: "Public link copied",
+      description: "Anyone with the link can study this pack — no sign-up needed.",
+      tone: "success",
+    });
   };
 
   const handleCopy = async () => {
@@ -507,6 +525,32 @@ export function LibraryPackScreen({ libraryId }: { libraryId: string }) {
               >
                 {copied ? "Copied to my packs" : "Copy to my packs"}
               </Button>
+            </div>
+            <div className="mt-5 border-t border-border-soft pt-4">
+              <Label>Share with anyone</Label>
+              <p className="mt-2 text-xs leading-5 text-ink/60">
+                The public link opens a read-only page. Anyone can study the cards without an account — nothing is saved, synced or
+                ranked.
+              </p>
+              <div className="mt-3 grid gap-2">
+                <Button
+                  variant="secondary"
+                  fullWidth
+                  onClick={() => void handleCopyPublicLink()}
+                  iconLeft={linkCopied ? <Check className="h-4 w-4 text-success" /> : <Copy className="h-4 w-4" />}
+                >
+                  {linkCopied ? "Public link copied" : "Copy public link"}
+                </Button>
+                <a
+                  href={whatsappPublicPackUrl(pack.title, data.library_pack_id, cards.length)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border-soft bg-cloud px-4 text-sm text-ink transition hover:border-success hover:text-success"
+                >
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                  Share on WhatsApp
+                </a>
+              </div>
             </div>
             <dl className="mt-6 space-y-2.5 border-t border-border-soft pt-4 text-xs text-ink/60">
               <div className="flex justify-between gap-2">

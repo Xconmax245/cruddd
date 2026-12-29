@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import {
   Check,
   CheckCircle2,
+  Copy,
   FileText,
   Flag,
   KeyRound,
@@ -42,6 +43,7 @@ import {
 } from "@/components/ui/primitives";
 import { formatShortDate, pluralize, timeAgo } from "@/lib/format";
 import { AdminShell } from "@/components/screens/admin-shell";
+import { copyToClipboard, publicPackUrl } from "@/lib/public-link";
 
 function friendly(err: unknown): string {
   return err instanceof ApiClientError ? err.message : "Something went wrong. Please try again.";
@@ -674,6 +676,16 @@ export function AdminLibraryScreen() {
   if (!auth) return <Gate title="Admins only." body="Sign in with an admin account." actionLabel="Sign in" onAction={() => navigate("auth", { authMode: "login" })} />;
   if (!isAdmin) return <Gate title="Admins only." body="Library management is restricted to department admins." actionLabel="Back to library" onAction={() => navigate("library")} />;
 
+  const copyPublicLink = async (row: AdminLibraryRow) => {
+    const url = publicPackUrl(row.id);
+    const ok = await copyToClipboard(url);
+    toast(
+      ok
+        ? { title: "Public link copied", description: "Anyone with the link can study this pack without an account.", tone: "success" }
+        : { title: "Copy failed", description: url, tone: "info" },
+    );
+  };
+
   const setHidden = async (row: AdminLibraryRow, hidden: boolean) => {
     setPendingId(row.id);
     try {
@@ -765,6 +777,16 @@ export function AdminLibraryScreen() {
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  {!row.hidden && row.current_version_id ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void copyPublicLink(row)}
+                      iconLeft={<Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+                    >
+                      Copy public link
+                    </Button>
+                  ) : null}
                   <Button
                     size="sm"
                     variant="secondary"

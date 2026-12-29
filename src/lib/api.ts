@@ -148,8 +148,83 @@ async function parse<T>(response: Response): Promise<T> {
   return data as T;
 }
 
+/**
+ * Paths that must never trigger a token refresh retry (sign-in flows and the
+ * refresh call itself).
+ */
+const NO_REFRESH_PATHS = new Set([
+  "/api/auth/login",
+  "/api/auth/signup",
+  "/api/auth/refresh",
+  "/api/auth/logout",
+  "/api/auth/forgot-password",
+  "/api/auth/access-code",
+]);
+
+let refreshInFlight: Promise<boolean> | null = null;
+
+/** Exchange the stored refresh token for a new session. Single-flight. */
+async function refreshStoredSession(): Promise<boolean> {
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    const session = loadStoredSession();
+    if (!session?.refresh_token) return false;
+    let response: Response;
+    try {
+      response = await fetch("/api/auth/refresh", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: session.refresh_token }),
+        cache: "no-store",
+      });
+    } catch {
+      return false;
+    }
+    if (!response.ok) {
+      if (response.status === 401) {
+        // Refresh token is no longer valid: clear the dead session and let the
+        // app show its "session expired" notice instead of failing silently.
+        saveStoredSession(null);
+        window.dispatchEvent(new Event("crudd:session-expired"));
+      }
+      return false;
+    }
+    let data: { session?: AuthSession } | null = null;
+    try {
+      data = (await response.json()) as { session?: AuthSession } | null;
+    } catch {
+      data = null;
+    }
+    if (!data?.session?.access_token || !data.session.refresh_token) return false;
+    saveStoredSession(data.session);
+    return true;
+  })().finally(() => {
+    refreshInFlight = null;
+  });
+  return refreshInFlight;
+}
+
+/** Refresh ahead of expiry when the access token is about to lapse. */
+async function refreshIfExpiring(path: string): Promise<void> {
+  if (NO_REFRESH_PATHS.has(path)) return;
+  const session = loadStoredSession();
+  if (!session || session.expires_at === null) return;
+  const msLeft = session.expires_at * 1000 - Date.now();
+  if (msLeft > 30_000) return;
+  await refreshStoredSession();
+}
+
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  await refreshIfExpiring(path);
   const response = await rawRequest(path, options);
+  if (response.status === 401 && !NO_REFRESH_PATHS.has(path) && loadStoredSession()) {
+    const refreshed = await refreshStoredSession();
+    if (refreshed) {
+      // Retry once with the fresh access token.
+      const retried = await rawRequest(path, options);
+      return parse<T>(retried);
+    }
+  }
   return parse<T>(response);
 }
 

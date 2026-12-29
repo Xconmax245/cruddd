@@ -45,6 +45,11 @@ export function verifyPasswordWithAnon(email: string, password: string) {
   return createAnonAuthClient().auth.signInWithPassword({ email, password });
 }
 
+/** Exchange a refresh token for a fresh session on a throwaway anon client. */
+export function refreshSessionWithAnon(refreshToken: string) {
+  return createAnonAuthClient().auth.refreshSession({ refresh_token: refreshToken });
+}
+
 /** Email + password sign-up on a throwaway anon client. */
 export function signUpWithAnon(email: string, password: string, name: string) {
   return createAnonAuthClient().auth.signUp({

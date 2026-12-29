@@ -61,6 +61,10 @@ If `must_change_password` is true, route to change password.
 Body: `{ current_password, new_password }` (new 8+, different). Works while `must_change_password` is set; clears it. Rate-limited.
 `200`: `{ ok: true, must_change_password: false }`. `403` wrong current password.
 
+### `POST /api/auth/refresh`
+Body: `{ refresh_token }`. Exchanges the stored refresh token for a fresh session; the UI calls this automatically when its access token expires. Rate-limited per IP.
+`200`: `{ session: { access_token, refresh_token, expires_at } }`. `401 UNAUTHENTICATED` when the refresh token is invalid/revoked or the account is disabled (the session is revoked).
+
 ### `POST /api/auth/logout`
 Revokes this device's session. `200 { ok: true }`.
 

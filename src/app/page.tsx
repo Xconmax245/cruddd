@@ -297,6 +297,18 @@ export function CruddApp(
     return () => window.clearTimeout(id);
   }, [refreshAuth]);
 
+  // The API client emits this when a refresh token stops working (expired or
+  // revoked) so the signed-in UI can drop out of its stale auth state.
+  useEffect(() => {
+    const onExpired = () => {
+      setAuth(null);
+      setSessionExpired(true);
+      setPendingGuestImport(false);
+    };
+    window.addEventListener("crudd:session-expired", onExpired);
+    return () => window.removeEventListener("crudd:session-expired", onExpired);
+  }, []);
+
   /* --------------------- one-time guest import offer ------------------- */
   useEffect(() => {
     if (!auth || !hydrated) return;
