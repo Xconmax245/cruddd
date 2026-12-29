@@ -92,16 +92,16 @@ const DESKTOP_MODERATION: Array<{ id: Screen; label: string; icon: typeof Home }
   { id: "reports", label: "Reports", icon: Flag },
 ];
 
-const BRAND_LOGO_SRC = "/icons/icon-512.png";
+const BRAND_LOGO_SRC = "/icons/logo-mark.png";
 
-function BrandLogo({ size = 36 }: { size?: number }) {
+function BrandLogo({ size = 44 }: { size?: number }) {
   return (
     <Image
       src={BRAND_LOGO_SRC}
       alt="CRUDD"
       width={size}
       height={size}
-      className="h-full w-full scale-[1.6] object-contain"
+      className="h-full w-full object-contain"
       priority
     />
   );
@@ -859,10 +859,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="group flex min-h-11 items-center gap-2.5"
             aria-label="Go to home"
           >
-            <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-[12px_15px_12px_15px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
-              <BrandLogo size={36} />
+            <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-[14px_18px_14px_18px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
+              <BrandLogo size={44} />
             </span>
-            <span className="text-xl tracking-[-0.06em] text-ink">crudd</span>
+            <span className="text-2xl tracking-[-0.06em] text-ink">crudd</span>
           </button>
           <div className="flex items-center gap-2">
             <span className="hidden items-center gap-1.5 text-xs text-ink/55 sm:inline-flex">
@@ -914,11 +914,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="group flex min-h-11 items-center gap-3 self-start px-2 text-left"
             aria-label="Crudd home"
           >
-            <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-[12px_15px_12px_15px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
-              <BrandLogo size={36} />
+            <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-[14px_18px_14px_18px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
+              <BrandLogo size={44} />
             </span>
             <span>
-              <span className="block text-xl leading-none tracking-[-0.06em] text-ink">crudd</span>
+              <span className="block text-2xl leading-none tracking-[-0.06em] text-ink">crudd</span>
               <span className="mt-1 block text-[9px] uppercase tracking-[0.2em] text-ink/40">Imperviax Dept</span>
             </span>
           </button>
@@ -1127,10 +1127,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="group flex min-h-11 items-center gap-2.5 lg:hidden"
               aria-label="Go to home"
             >
-              <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-[11px_14px_11px_14px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
-                <BrandLogo size={32} />
+              <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-[13px_16px_13px_16px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
+                <BrandLogo size={40} />
               </span>
-              <span className="text-xl tracking-[-0.06em] text-ink">crudd</span>
+              <span className="text-2xl tracking-[-0.06em] text-ink">crudd</span>
             </button>
 
             <span className="hidden text-[11px] uppercase tracking-[0.18em] text-ink/40 lg:block">
