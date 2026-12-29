@@ -331,9 +331,53 @@ export const examInputSchema = z.object({
   updated_at: z.string().datetime({ offset: true }).optional(),
 });
 
-export const feedbackInputSchema = z.object({
-  message: trimmed(2000, "Message").min(LIMITS.feedbackMin, `Message must be at least ${LIMITS.feedbackMin} characters.`),
-});
+export const ratingValueSchema = z
+  .number({ required_error: "Pick a rating from 1 to 10.", invalid_type_error: "Rating must be a number." })
+  .int("Rating must be a whole number.")
+  .min(1, "Rating must be between 1 and 10.")
+  .max(10, "Rating must be between 1 and 10.");
+
+const optionalCommentSchema = trimmed(2000, "Comment").optional().nullable();
+
+function validateOptionalComment(message: string | null | undefined, ctx: z.RefinementCtx): void {
+  if (typeof message === "string" && message.length > 0 && message.length < LIMITS.feedbackMin) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["message"],
+      message: `Message must be at least ${LIMITS.feedbackMin} characters.`,
+    });
+  }
+}
+
+/** Signed-in feedback: message (existing screen) or a 1-10 rating with optional comment. */
+export const feedbackInputSchema = z
+  .object({
+    rating: ratingValueSchema.optional(),
+    message: optionalCommentSchema,
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    validateOptionalComment(value.message, ctx);
+    const message = value.message ?? "";
+    if (value.rating === undefined && message.length < LIMITS.feedbackMin) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["message"],
+        message: `Message must be at least ${LIMITS.feedbackMin} characters.`,
+      });
+    }
+  });
+
+/** Guest rating pop-up: a rating is required, the comment is optional. */
+export const feedbackRatingSchema = z
+  .object({
+    rating: ratingValueSchema,
+    message: optionalCommentSchema,
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    validateOptionalComment(value.message, ctx);
+  });
 
 export const adminUserUpdateSchema = z
   .object({

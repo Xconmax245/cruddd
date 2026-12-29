@@ -65,6 +65,20 @@ import { MOTION_EASE } from "@/lib/motion";
 import { playCue } from "@/lib/settings";
 import type { ResultCardPayload } from "@/lib/result-card";
 import { ResultCardDialog } from "@/components/share/result-card-dialog";
+import { RatingDialog } from "@/components/modals/rating-dialog";
+import { SupportDialog } from "@/components/modals/support-dialog";
+import {
+  getSessionModal,
+  loadPromptPrefs,
+  markRatingDone,
+  markSupportDismissed,
+  markSupportFollowed,
+  markSupportShown,
+  pickSummaryModal,
+  promptIdentity,
+  savePromptPrefs,
+  setSessionModal,
+} from "@/lib/prompts";
 
 const MODE_COPY: Record<PackMode, { label: string; hint: string }> = {
   normal: { label: "Normal", hint: "See the question, type the answer." },
@@ -769,7 +783,9 @@ function StudyRunScreen() {
   const item = state ? (currentItem(state) as StudyItem | null) : null;
 
   const timer = state?.settings.timer_seconds ?? null;
-  const signedIn = Boolean(auth);
+  // Public pack links always use the guest study flow (single Submit button,
+  // no confidence or override) even if the visitor happens to be signed in.
+  const signedIn = Boolean(auth) && !(run?.packRef.startsWith("public:") ?? false);
 
   // Timestamp ticker (cheap re-render every 200ms while a timer runs).
   useEffect(() => {
@@ -1306,6 +1322,11 @@ function StudyRunScreen() {
 function SummaryScreen({ data }: { data: RunRecordInput | null }) {
   const { navigate, runs, auth, beginRun } = useApp();
   const [shareOpen, setShareOpen] = useState(false);
+  const [ratingOpen, setRatingOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
+  const promptIdentityKey = promptIdentity(auth?.user.id);
+  const promptLaunchRef = useRef<string | null>(null);
+  const promptRunKey = data ? (data.state.runId ?? `${data.state.startedAt}`) : null;
   const userName = auth?.profile.name;
   const sharePayload = useMemo<ResultCardPayload | null>(() => {
     if (!data) return null;
@@ -1327,6 +1348,42 @@ function SummaryScreen({ data }: { data: RunRecordInput | null }) {
       eyebrow: "Study run",
     };
   }, [data, userName]);
+
+  // One pop-up or share card per browser session, rating first, then support,
+  // then share. Never during the run: this only fires on the summary screen.
+  useEffect(() => {
+    if (!data || !promptRunKey) return;
+    if (promptLaunchRef.current === promptRunKey) return;
+    promptLaunchRef.current = promptRunKey;
+    if (!data.completed || data.state.attempts.length === 0) return;
+    const timer = window.setTimeout(() => {
+      const prefs = loadPromptPrefs(promptIdentityKey);
+      const startedIso = new Date(data.state.startedAt).toISOString();
+      const completedLocal = runs.filter((run) => run.completed);
+      const alreadyRecorded = completedLocal.some(
+        (run) => run.id === (data.state.runId ?? "") || run.startedAt === startedIso,
+      );
+      const completedRuns = completedLocal.length + (alreadyRecorded ? 0 : 1);
+      const modal = pickSummaryModal({
+        prefs,
+        completedRuns,
+        nowMs: Date.now(),
+        hasShareCard: Boolean(sharePayload),
+        sessionModalUsed: getSessionModal() !== null,
+      });
+      if (!modal) return;
+      setSessionModal(modal);
+      if (modal === "rating") {
+        setRatingOpen(true);
+      } else if (modal === "support") {
+        savePromptPrefs(promptIdentityKey, markSupportShown(prefs, Date.now()));
+        setSupportOpen(true);
+      } else {
+        setShareOpen(true);
+      }
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [data, promptRunKey, promptIdentityKey, runs, sharePayload]);
 
   if (!data) {
     return (
@@ -1571,6 +1628,28 @@ function SummaryScreen({ data }: { data: RunRecordInput | null }) {
       ) : null}
 
       <ResultCardDialog open={shareOpen} onClose={() => setShareOpen(false)} payload={sharePayload} />
+
+      <RatingDialog
+        open={ratingOpen}
+        onClose={() => setRatingOpen(false)}
+        onDone={() => {
+          savePromptPrefs(promptIdentityKey, markRatingDone(loadPromptPrefs(promptIdentityKey)));
+          setRatingOpen(false);
+        }}
+      />
+
+      <SupportDialog
+        open={supportOpen}
+        onClose={() => setSupportOpen(false)}
+        onFollow={() => {
+          savePromptPrefs(promptIdentityKey, markSupportFollowed(loadPromptPrefs(promptIdentityKey)));
+          setSupportOpen(false);
+        }}
+        onDismissForever={() => {
+          savePromptPrefs(promptIdentityKey, markSupportDismissed(loadPromptPrefs(promptIdentityKey)));
+          setSupportOpen(false);
+        }}
+      />
     </div>
   );
 }

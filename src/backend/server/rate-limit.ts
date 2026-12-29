@@ -32,6 +32,7 @@ export const RATE_LIMITS = {
   adminReset: { bucket: "admin_reset", limit: 40, windowSeconds: 3600, failClosed: true },
   submission: { bucket: "submission", limit: 5, windowSeconds: 3600, failClosed: false },
   feedback: { bucket: "feedback", limit: 5, windowSeconds: 3600, failClosed: false },
+  rating: { bucket: "rating", limit: 5, windowSeconds: 3600, failClosed: false },
   report: { bucket: "report", limit: 20, windowSeconds: 3600, failClosed: false },
   challengeCreate: { bucket: "challenge_create", limit: 30, windowSeconds: 3600, failClosed: false },
   challengeAttempt: { bucket: "challenge_attempt", limit: 60, windowSeconds: 3600, failClosed: false },

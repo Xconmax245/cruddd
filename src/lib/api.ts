@@ -443,10 +443,19 @@ export interface AccessCodeListItem {
 
 export interface FeedbackRow {
   id: string;
-  message: string;
+  message: string | null;
+  /** First-run pop-up rating (1-10); null for plain feedback messages. */
+  rating?: number | null;
   status: "new" | "read" | "closed";
   created_at: string;
-  user_id?: string;
+  user_id?: string | null;
+  /** Admin view only: profile name, or null for a guest submission. */
+  name?: string | null;
+}
+
+export interface FeedbackRatingSummary {
+  average: number | null;
+  count: number;
 }
 
 export interface ChallengeListItem {

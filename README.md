@@ -184,6 +184,7 @@ Supabase free projects pause after **7 days without activity**, which makes the 
 ## 8. Security notes
 
 - **RLS on every table**, forced (`force row level security`), with no `anon` grants on data tables. Guests never talk to Supabase; they are device-only.
+  - **Exception (2026-12-29): public pack page `/p/{libraryPackId}`.** A server-rendered public page reads only the current approved, non-hidden library version (title, course, description, cards) through the server-only loader after explicit hidden/version checks. RLS and permissions are unchanged; private packs, pending/rejected submissions, submitter emails and other user data are never exposed. Guests study with the device-local guest flow and public runs are never synced or ranked. Picture cards use short-lived signed URLs. See `DECISIONS.md`.
 - **Writes that need judgement go through SECURITY DEFINER RPCs** with explicit role checks: submit/approve/reject, report/resolve, challenge create/grade/revoke, admin role changes, temporary-password flag, rate limits.
 - **Server routes use the service role key only after `requireAuth`/`requireRoleAuth`**, which verify the bearer token with Supabase Auth, load the profile, and reject disabled or password-change-pending accounts.
 - **Grading is server-authoritative** for challenges (SQL `crudd_grade`, updated by `0010_typo_tolerant_grading.sql`) and for synced attempts whenever trusted card content exists; the TypeScript `gradeCard` mirrors the same rules for instant device feedback.

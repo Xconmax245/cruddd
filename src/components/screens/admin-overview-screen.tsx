@@ -333,7 +333,9 @@ export function AdminOverviewScreen() {
                   <ul className="mt-4 space-y-3">
                     {recentFeedback.map((row) => (
                       <li key={row.id} className="rounded-xl bg-cloud px-3.5 py-3">
-                        <p className="line-clamp-2 text-xs leading-5 text-ink/80">{row.message}</p>
+                        <p className="line-clamp-2 text-xs leading-5 text-ink/80">
+                          {row.message ?? (row.rating ? `Rated ${row.rating}/10` : "No comment")}
+                        </p>
                         <p className="mt-1.5 text-[10px] text-ink/45">
                           {timeAgo(row.created_at)} · {row.status}
                         </p>

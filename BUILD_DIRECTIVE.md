@@ -101,6 +101,7 @@ Weak topics: accuracy over the last 20 attempts per topic; rank only topics with
 Streak calendar: a day counts with at least one non-blank answer, using Africa/Lagos dates and the time answered, not synced.
 
 === 7. SHARING (signed in) ===
+Owner exception (2026-12-29) — minimal public pack links: one read-only server-rendered page per approved, non-hidden library pack at /p/{libraryPackId}. The server reads only that pack's current approved version (title, course, description, cards) through a narrow server-side loader; no RLS policy is loosened and no other data (private packs, pending/rejected submissions, submitter names or emails, profiles) is exposed. Guests study with the existing device-local guest flow; nothing is synced, ranked or saved to the server. Picture cards use short-lived signed URLs. Invalid or hidden packs show not found. Challenge links, progress and leaderboards still require an account. See DECISIONS.md.
 Library: browse and search by title, course or topic; study directly or copy to own packs.
 Submission: stores a frozen snapshot with status pending, approved or rejected (with reason). Later edits need a new submission; the old approved version stays live until then. Reviewers preview every card and cannot approve their own, unless they are the only admin.
 Reports: card, reason, note; reviewers resolve or dismiss.

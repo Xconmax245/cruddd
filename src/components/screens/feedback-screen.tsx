@@ -147,10 +147,19 @@ export function FeedbackScreen() {
                 className="rounded-2xl border border-border-soft bg-cloud p-4 transition-colors hover:border-lavender/70"
               >
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-[11px] text-ink/45">{timeAgo(item.created_at)}</span>
+                  <span className="inline-flex items-center gap-2 text-[11px] text-ink/45">
+                    {timeAgo(item.created_at)}
+                    {typeof item.rating === "number" ? (
+                      <span className="rounded-full bg-lilac-mist px-2 py-0.5 text-[10px] text-ink/70">
+                        Rated {item.rating}/10
+                      </span>
+                    ) : null}
+                  </span>
                   <Pill tone={statusTone(item.status)}>{item.status}</Pill>
                 </div>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-ink/80">{item.message}</p>
+                {item.message ? (
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-ink/80">{item.message}</p>
+                ) : null}
               </motion.li>
             ))}
           </ul>

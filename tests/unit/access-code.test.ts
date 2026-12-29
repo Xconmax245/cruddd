@@ -58,7 +58,9 @@ describe("accessCodeState", () => {
 });
 
 describe("access-code validation schemas", () => {
-  it("requires a valid access code on sign-up", () => {
+  it("accepts sign-up with an optional valid access code", () => {
+    // Owner override (2026-12-28): email/password sign-up is the default and
+    // an access code is optional; when supplied it must still be well formed.
     const ok = signUpSchema.safeParse({
       name: "Amina Bello",
       email: "amina@example.edu.ng",
@@ -66,12 +68,19 @@ describe("access-code validation schemas", () => {
       access_code: "k7mq-p9xd",
     });
     expect(ok.success).toBe(true);
-    const missing = signUpSchema.safeParse({
+    const withoutCode = signUpSchema.safeParse({
       name: "Amina Bello",
       email: "amina@example.edu.ng",
       password: "password123",
     });
-    expect(missing.success).toBe(false);
+    expect(withoutCode.success).toBe(true);
+    const badCode = signUpSchema.safeParse({
+      name: "Amina Bello",
+      email: "amina@example.edu.ng",
+      password: "password123",
+      access_code: "abc",
+    });
+    expect(badCode.success).toBe(false);
   });
 
   it("accepts a code with or without a name", () => {

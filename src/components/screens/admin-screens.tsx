@@ -9,6 +9,7 @@ import {
   KeyRound,
   Library,
   ShieldCheck,
+  Star,
   Trash2,
   UserCog,
   UserRound,
@@ -19,6 +20,7 @@ import {
   ApiClientError,
   type AdminLibraryRow,
   type AdminUserRow,
+  type FeedbackRatingSummary,
   type FeedbackRow,
   type ReportRow,
   type Role,
@@ -871,11 +873,12 @@ export function AdminFeedbackScreen() {
   const { auth, navigate } = useApp();
   const isAdmin = auth?.profile.role === "admin";
   const [status, setStatus] = useState<"all" | "new" | "read" | "closed">("all");
-  const feedback = useRemote<{ feedback: FeedbackRow[] }>(
+  const feedback = useRemote<{ feedback: FeedbackRow[]; rating_summary: FeedbackRatingSummary }>(
     () => api(`/api/admin/feedback${status === "all" ? "" : `?status=${status}`}`),
     [auth?.user.id, status],
     Boolean(auth) && isAdmin,
   );
+  const ratingSummary = feedback.data?.rating_summary ?? { average: null, count: 0 };
   const [pendingId, setPendingId] = useState<string | null>(null);
 
   if (!auth) return <Gate title="Admins only." body="Sign in with an admin account." actionLabel="Sign in" onAction={() => navigate("auth", { authMode: "login" })} />;
@@ -899,7 +902,30 @@ export function AdminFeedbackScreen() {
       title="Feedback"
       description="Everything students send through the feedback screen, newest first."
     >
-      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Feedback status">
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        <Surface tone="lilac" className="p-4 sm:p-5">
+          <div className="flex items-center gap-2">
+            <Star className="h-4 w-4 text-lavender-deep" aria-hidden="true" />
+            <span className="text-[11px] uppercase tracking-[0.14em] text-ink/55">Average rating</span>
+          </div>
+          <p className="mt-2 font-display text-4xl leading-none text-ink">
+            {ratingSummary.average !== null ? ratingSummary.average.toFixed(1) : "—"}
+            <span className="ml-1 text-lg text-ink/40">/10</span>
+          </p>
+        </Surface>
+        <Surface className="p-4 sm:p-5">
+          <div className="flex items-center gap-2">
+            <Star className="h-4 w-4 text-lavender-deep" aria-hidden="true" />
+            <span className="text-[11px] uppercase tracking-[0.14em] text-ink/55">Ratings received</span>
+          </div>
+          <p className="mt-2 font-display text-4xl leading-none text-ink">
+            {ratingSummary.count}
+            <span className="ml-1 text-lg text-ink/40">{ratingSummary.count === 1 ? "rating" : "ratings"}</span>
+          </p>
+        </Surface>
+      </div>
+
+      <div className="mt-5 flex flex-wrap gap-1.5" role="tablist" aria-label="Feedback status">
         {(["all", "new", "read", "closed"] as const).map((s) => (
           <button
             key={s}
@@ -938,7 +964,20 @@ export function AdminFeedbackScreen() {
                 </span>
                 <Pill tone={row.status === "new" ? "warning" : row.status === "read" ? "lilac" : "neutral"}>{row.status}</Pill>
               </div>
-              <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-ink/85">{row.message}</p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <span className="text-sm text-ink">{row.user_id ? (row.name ?? "Student") : "Guest"}</span>
+                {typeof row.rating === "number" ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-lilac-mist px-2.5 py-0.5 text-[11px] text-ink/75">
+                    <Star className="h-3 w-3 text-lavender-deep" aria-hidden="true" />
+                    {row.rating}/10
+                  </span>
+                ) : null}
+              </div>
+              {row.message ? (
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-ink/85">{row.message}</p>
+              ) : (
+                <p className="mt-2 text-xs italic text-ink/45">No comment left.</p>
+              )}
               <div className="mt-3 flex flex-wrap gap-1.5 border-t border-border-soft pt-3">
                 {(["new", "read", "closed"] as const)
                   .filter((s) => s !== row.status)

@@ -17,7 +17,7 @@ export const GET = route(async (req: NextRequest) => {
   const auth = await requireAuth(req);
   const { data, error } = await getUserClient(auth.token)
     .from("feedback")
-    .select("id, message, status, created_at")
+    .select("id, message, rating, status, created_at")
     .eq("user_id", auth.user.id)
     .order("created_at", { ascending: false })
     .limit(50);
@@ -28,11 +28,12 @@ export const GET = route(async (req: NextRequest) => {
 export const POST = route(async (req: NextRequest) => {
   const auth = await requireAuth(req);
   await enforceRateLimit(RATE_LIMITS.feedback, auth.user.id);
-  const { message } = await readJson(req, feedbackInputSchema, 16 * 1024);
+  const { rating, message } = await readJson(req, feedbackInputSchema, 16 * 1024);
+  const cleanMessage = message && message.length > 0 ? message : null;
   const { data, error } = await getUserClient(auth.token)
     .from("feedback")
-    .insert({ user_id: auth.user.id, message })
-    .select("id, message, status, created_at")
+    .insert({ user_id: auth.user.id, rating: rating ?? null, message: cleanMessage })
+    .select("id, message, rating, status, created_at")
     .single();
   if (error) throwIfError(error, "Could not send your feedback. Please try again.");
   return json({ feedback: data }, { status: 201 });

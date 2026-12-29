@@ -6,6 +6,7 @@ import {
   Check,
   Download,
   FileText,
+  Heart,
   KeyRound,
   LogIn,
   LogOut,
@@ -280,6 +281,23 @@ export function SettingsScreen() {
           <Label>More</Label>
         </div>
         <div className="intro-list mt-4 grid gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => navigate("support")}
+            className="group flex min-h-[76px] items-center justify-between gap-3 rounded-[22px] border border-border-soft bg-cloud px-5 py-4 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-lavender-deep hover:shadow-[0_18px_36px_-24px_rgba(25,23,31,0.4)]"
+          >
+            <span>
+              <span className="flex items-center gap-2 text-sm text-ink">
+                <Heart
+                  className="h-4 w-4 text-lavender-deep transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110"
+                  aria-hidden="true"
+                />
+                Support the creator
+              </span>
+              <span className="mt-1 block text-xs text-ink/55">Follow Ademola on X. Optional, nothing gets locked.</span>
+            </span>
+            <Bell className="h-4 w-4 text-ink/25 transition-transform duration-300 group-hover:translate-x-0.5" aria-hidden="true" />
+          </button>
           <button
             type="button"
             onClick={() => navigate("feedback")}

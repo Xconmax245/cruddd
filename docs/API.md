@@ -2,6 +2,8 @@
 
 All API routes live under `src/app/api/**` and speak JSON. They are for **signed-in** users only; guests are device-only (IndexedDB/localStorage) and never call these routes.
 
+**Public page exception (2026-12-29):** `/p/{libraryPackId}` is a server-rendered page (not a JSON API route) for one approved, non-hidden library pack. It reads only that pack's current approved version through `src/backend/server/public-pack.ts`, with no RLS changes and no submitter/user data. Guests study the returned snapshot with the device-local guest flow; nothing is synced or ranked. Invalid or hidden packs render not found.
+
 ## Conventions
 
 - **Auth**: `Authorization: Bearer <supabase access_token>`. Get the token from the Supabase JS client (`supabase.auth.getSession()`), configured with `getBrowserAuthConfig()` from `src/backend/server/supabase.ts` (URL + anon key are `NEXT_PUBLIC_*`).

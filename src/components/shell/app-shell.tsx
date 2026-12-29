@@ -13,6 +13,7 @@ import {
   FileText,
   Flag,
   Gauge,
+  Heart,
   Home,
   ImagePlus,
   KeySquare,
@@ -27,6 +28,7 @@ import {
   RotateCw,
   Search,
   Settings2,
+  Share2,
   ShieldCheck,
   Sun,
   Swords,
@@ -46,6 +48,7 @@ import {
   useTempoTransition,
 } from "@/lib/motion";
 import { useApp } from "@/lib/app-context";
+import { APP_NAME } from "@/lib/brand";
 import type { Screen } from "@/lib/guest-store";
 import { isIosSafari, promptInstall, useInstallState } from "@/lib/install";
 import { localData, useUserSettings } from "@/lib/local-store";
@@ -102,7 +105,7 @@ function BrandLogo({ size = 36 }: { size?: number }) {
 }
 
 type MainNavId = "home" | "setup" | "packs" | "library" | "mistakes" | "progress" | "leaderboard" | "settings";
-type ShortcutId = "import" | "challenges" | "leaderboard" | "feedback";
+type ShortcutId = "import" | "challenges" | "leaderboard" | "feedback" | "support";
 type MobileNavId = "home" | "packs" | "library" | "progress" | "more";
 type AdminNavId = "admin-overview" | "admin-users" | "admin-access-codes" | "admin-library" | "admin-feedback" | "review" | "reports";
 
@@ -140,6 +143,7 @@ const NAV_LOCATION: Record<Screen, NavLocation> = {
   challenges: { desktop: null, shortcut: "challenges", mobile: "more" },
   challenge: { desktop: null, shortcut: "challenges", mobile: "more" },
   feedback: { desktop: null, shortcut: "feedback", mobile: "more" },
+  support: { desktop: null, shortcut: "support", mobile: "more" },
   review: { desktop: null, shortcut: null, mobile: "more", admin: "review" },
   reports: { desktop: null, shortcut: null, mobile: "more", admin: "reports" },
   "admin-overview": { desktop: null, shortcut: null, mobile: "more", admin: "admin-overview" },
@@ -453,7 +457,6 @@ function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () => void
     { label: "Mistakes", hint: "Your personal mistake deck", icon: AlertCircle, screen: "mistakes" },
     { label: "Leaderboard", hint: "XP, levels and class ranking", icon: Trophy, screen: "leaderboard" },
     { label: "Challenges", hint: "Duel a classmate with a link", icon: Swords, screen: "challenges" },
-    { label: "Settings", hint: "Sound, motion, account", icon: Settings2, screen: "settings" },
     { label: "Feedback", hint: "Tell us what to fix", icon: FileText, screen: "feedback" },
     ...(isStaff && !isAdmin
       ? [{ label: "Review queue", hint: "Approve or reject submissions", icon: ShieldCheck, screen: "review" as Screen }]
@@ -472,6 +475,24 @@ function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () => void
         ]
       : []),
   ];
+
+  const shareApp = async () => {
+    const url = typeof window !== "undefined" ? window.location.origin : "";
+    const text = `Study smarter with ${APP_NAME} — active recall flashcards for our department.`;
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        await navigator.share({ title: APP_NAME, text, url });
+        onClose();
+        return;
+      }
+      await navigator.clipboard.writeText(`${text} ${url}`);
+      toast({ title: "Link copied", description: "Share it with a classmate.", tone: "success" });
+      onClose();
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      toast({ title: "Couldn't share", description: url, tone: "info" });
+    }
+  };
 
   return (
     <AnimatePresence>
@@ -538,6 +559,33 @@ function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () => void
                   </motion.button>
                 );
               })}
+            </div>
+
+            <div className="mt-5">
+              <Label>More</Label>
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                {[
+                  { label: "Settings", icon: Settings2, action: () => navigate("settings") },
+                  { label: "Share", icon: Share2, action: () => void shareApp() },
+                  { label: "Support", icon: Heart, action: () => navigate("support") },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => {
+                        if (item.label !== "Share") onClose();
+                        item.action();
+                      }}
+                      className="flex min-h-[64px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-border-soft bg-cloud px-2 text-xs text-ink/75 transition hover:border-lavender-deep hover:bg-lilac-mist/40 hover:text-ink"
+                    >
+                      <Icon className="h-4 w-4 text-lavender-deep" aria-hidden="true" strokeWidth={1.8} />
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </motion.div>
         </motion.div>
@@ -892,6 +940,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               { id: "leaderboard" as ShortcutId, label: "Leaderboard", icon: Trophy, screen: "leaderboard" as Screen },
               { id: "challenges" as ShortcutId, label: "Challenges", icon: Swords, screen: "challenges" as Screen },
               { id: "feedback" as ShortcutId, label: "Feedback", icon: FileText, screen: "feedback" as Screen },
+              { id: "support" as ShortcutId, label: "Support the creator", icon: Heart, screen: "support" as Screen },
             ].map((item) => {
               const active = navLocation.shortcut === item.id;
               return (

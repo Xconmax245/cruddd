@@ -11,7 +11,10 @@ import {
   type AuthState,
   type NavParams,
   type RunRecordInput,
+  type StudyItem,
 } from "@/lib/app-context";
+import type { PublicPackData } from "@/backend/core/public-pack";
+import { createRunState } from "@/backend/core/run-engine";
 import {
   ApiClientError,
   authApi,
@@ -36,6 +39,7 @@ import {
 } from "@/lib/local-store";
 import { applyAttemptsToReview, makeId } from "@/lib/guest-store";
 import { pushRunToServer } from "@/lib/run-remote";
+import { flushRatingQueue } from "@/lib/rating-queue";
 import { createPackToServer } from "@/lib/remote-packs";
 import { AppShell } from "@/components/shell/app-shell";
 import { Button, Dialog, Notice, Toaster, toast } from "@/components/ui/primitives";
@@ -53,6 +57,7 @@ import { NightBeforeScreen } from "@/components/screens/night-before-screen";
 import { ProgressScreen } from "@/components/screens/progress-screen";
 import { SettingsScreen } from "@/components/screens/settings-screen";
 import { FeedbackScreen } from "@/components/screens/feedback-screen";
+import { SupportScreen } from "@/components/screens/support-screen";
 import { ChangePasswordScreen } from "@/components/screens/change-password-screen";
 import { PictureEditorScreen } from "@/components/screens/picture-editor-screen";
 import { AdminAccessCodesScreen } from "@/components/screens/admin-access-codes-screen";
@@ -80,6 +85,7 @@ const SCREEN_TITLES: Partial<Record<Screen, string>> = {
   progress: "Progress · crudd",
   settings: "Settings · crudd",
   feedback: "Feedback · crudd",
+  support: "Support the creator · crudd",
   setup: "Study setup · crudd",
   study: "Studying · crudd",
   summary: "Run summary · crudd",
@@ -136,8 +142,41 @@ function AuthSkeleton() {
   );
 }
 
-export function CruddApp({ initialChallengeCode }: { initialChallengeCode?: string } = {}) {
-  const [screen, setScreenState] = useState<Screen>(initialChallengeCode ? "challenge" : "library");
+/** Build a guest study run from a server-approved public pack snapshot. */
+function buildPublicPackRun(pack: PublicPackData): ActiveRun {
+  const items: StudyItem[] = pack.cards.map((card) => ({
+    card_ref: card.id,
+    cardId: card.id,
+    question: card.question,
+    answer: card.answer,
+    alternatives: card.alternatives,
+    source: card.source,
+    topic: card.topic,
+    type: card.type,
+    reversible: card.reversible,
+    // Short-lived signed URL for picture cards; the study screen renders it as image_path.
+    image_path: card.imageUrl,
+  }));
+  const settings = { mode: "normal" as const, order: "shuffled" as const, count: items.length, timer_seconds: null };
+  const now = Date.now();
+  return {
+    state: createRunState({ runId: null, settings, items, now }),
+    packId: pack.libraryPackId,
+    packRef: `public:${pack.libraryPackId}`,
+    packTitle: pack.title,
+    items,
+  };
+}
+
+export function CruddApp(
+  {
+    initialChallengeCode,
+    initialPublicPack,
+  }: { initialChallengeCode?: string; initialPublicPack?: PublicPackData } = {},
+) {
+  const [screen, setScreenState] = useState<Screen>(
+    initialPublicPack ? "study" : initialChallengeCode ? "challenge" : "library",
+  );
   const [params, setParams] = useState<NavParams>(initialChallengeCode ? { challengeCode: initialChallengeCode } : {});
   const [, setHistory] = useState<Array<{ screen: Screen; params: NavParams }>>(() =>
     initialChallengeCode ? [{ screen: "challenge" as Screen, params: { challengeCode: initialChallengeCode } }] : [],
@@ -158,8 +197,11 @@ export function CruddApp({ initialChallengeCode }: { initialChallengeCode?: stri
   const [importError, setImportError] = useState<string | null>(null);
   const [importNote, setImportNote] = useState<string | null>(null);
 
-  // Study run in progress
-  const [activeRun, setActiveRun] = useState<ActiveRun | null>(null);
+  // Study run in progress. A public pack link starts directly in the guest
+  // study flow with the server-approved snapshot.
+  const [activeRun, setActiveRun] = useState<ActiveRun | null>(() =>
+    initialPublicPack ? buildPublicPackRun(initialPublicPack) : null,
+  );
   const [summaryData, setSummaryData] = useState<RunRecordInput | null>(null);
 
   // Device stores
@@ -177,10 +219,15 @@ export function CruddApp({ initialChallengeCode }: { initialChallengeCode?: stri
     const syncOnline = () => setOnline(navigator.onLine);
     window.addEventListener("online", syncOnline);
     window.addEventListener("offline", syncOnline);
+    // Offline rating queue: retry on mount and whenever the connection returns.
+    const flush = () => void flushRatingQueue();
+    flush();
+    window.addEventListener("online", flush);
     return () => {
       window.clearTimeout(id);
       window.removeEventListener("online", syncOnline);
       window.removeEventListener("offline", syncOnline);
+      window.removeEventListener("online", flush);
     };
   }, []);
 
@@ -200,7 +247,16 @@ export function CruddApp({ initialChallengeCode }: { initialChallengeCode?: stri
     if (screen === "challenge" && params.challengeCode && window.location.pathname !== `/challenges/${params.challengeCode}`) {
       window.history.replaceState(null, "", `/challenges/${params.challengeCode}`);
     }
-  }, [screen, params.challengeCode]);
+    // Public pack links stay on /p/<id> while studying/summary; leaving swaps back to the app root.
+    if (
+      initialPublicPack &&
+      screen !== "study" &&
+      screen !== "summary" &&
+      window.location.pathname.startsWith("/p/")
+    ) {
+      window.history.replaceState(null, "", "/");
+    }
+  }, [screen, params.challengeCode, initialPublicPack]);
 
   /* ------------------------------ auth boot ---------------------------- */
   const refreshAuth = useCallback(async () => {
@@ -394,7 +450,8 @@ export function CruddApp({ initialChallengeCode }: { initialChallengeCode?: stri
       const overridden = state.attempts.filter((a) => a.strict_correct || a.overridden).length;
       const finishedAt = new Date(finishedAtMs).toISOString();
       const startedAt = new Date(state.startedAt).toISOString();
-      const isLibrary = packRef.startsWith("lib:");
+      const isPublic = packRef.startsWith("public:");
+      const isLibrary = packRef.startsWith("lib:") || isPublic;
 
       // Record attempts + run locally always (guests work offline; signed-in
       // users get instant history while the same rows sync to the server).
@@ -453,7 +510,8 @@ export function CruddApp({ initialChallengeCode }: { initialChallengeCode?: stri
 
       // Signed-in runs sync to the server (idempotent by client ids), including
       // library runs so classmates' totals can aggregate class-missed stats.
-      if (auth) {
+      // Public pack-link runs stay on the device and are never synced or ranked.
+      if (auth && !isPublic) {
         void pushRunToServer(input).catch(() => {
           // Offline or server unavailable: the local copy above keeps history
           // intact and the local review state still drives review on this device.
@@ -586,6 +644,8 @@ export function CruddApp({ initialChallengeCode }: { initialChallengeCode?: stri
         return <SettingsScreen />;
       case "feedback":
         return <FeedbackScreen />;
+      case "support":
+        return <SupportScreen />;
       case "setup":
       case "study":
       case "summary":

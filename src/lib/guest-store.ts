@@ -89,6 +89,7 @@ export type Screen =
   | "night-before"
   | "settings"
   | "feedback"
+  | "support"
   | "setup"
   | "study"
   | "summary"
