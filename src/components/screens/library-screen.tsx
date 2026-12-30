@@ -78,14 +78,14 @@ export function LibraryScreen() {
         <Label>Department library</Label>
         <h1 className="mt-4 font-display text-5xl leading-none tracking-[-0.04em] text-ink sm:text-6xl">Library</h1>
         <p className="mt-4 max-w-md text-sm leading-6 text-ink/60">
-          Approved packs shared by classmates across the department. Studying from the library needs a signed-in account.
+          Published packs shared by classmates across the department. Studying from the library needs a signed-in account.
         </p>
         <div className="mt-8">
           <EmptyState
             tone="playful"
             icon={<Library className="h-6 w-6" aria-hidden="true" />}
             title="The library lives behind the login."
-            body="Sign in (or create an account) to browse, study and copy approved department packs. Your guest packs stay private on this device."
+            body="Sign in (or create an account) to browse, study and copy published department packs. Your guest packs stay private on this device."
             action="Sign in or create account"
             onAction={() => navigate("auth", { authMode: "login" })}
             secondaryAction="Back to my packs"
@@ -108,7 +108,7 @@ export function LibraryScreen() {
           <Label>Shared by the department</Label>
           <h1 className="mt-4 font-display text-5xl leading-none tracking-[-0.04em] text-ink sm:text-6xl">Library</h1>
           <p className="mt-4 max-w-lg text-sm leading-6 text-ink/60">
-            Approved packs from classmates. Study them directly or copy one into your own packs to edit and keep.
+            Published packs from classmates. Study them directly or copy one into your own packs to edit and keep.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -117,7 +117,7 @@ export function LibraryScreen() {
             onClick={() => setSubmitOpen(true)}
             iconLeft={<Send className="h-4 w-4" aria-hidden="true" />}
           >
-            Submit a pack
+            Publish a pack
           </Button>
           <div className="flex rounded-[14px] bg-surface-muted p-1" role="tablist" aria-label="Library views">
             {(
@@ -213,7 +213,7 @@ export function LibraryScreen() {
                 <EmptyState
                   icon={<Search className="h-6 w-6" aria-hidden="true" />}
                   title="Nothing matched that."
-                  body="No approved pack matches those filters yet. Try a broader search or clear the filters."
+                  body="No published pack matches those filters yet. Try a broader search or clear the filters."
                   action="Clear filters"
                   onAction={() => {
                     setQuery("");
@@ -228,8 +228,8 @@ export function LibraryScreen() {
                 <EmptyState
                   icon={<Library className="h-6 w-6" aria-hidden="true" />}
                   title="The library is still growing."
-                  body="No approved packs yet. If you have a good pack, submit it, a reviewer will check it and publish it for the department."
-                  action="Submit a pack"
+                  body="No published packs yet. If you have a good pack, publish it and it goes live for the department right away."
+                  action="Publish a pack"
                   onAction={() => setSubmitOpen(true)}
                   secondaryAction="Go to my packs"
                   onSecondaryAction={() => navigate("packs")}
@@ -290,9 +290,9 @@ export function LibraryScreen() {
           ) : (mine.data?.submissions.length ?? 0) === 0 ? (
             <EmptyState
               icon={<Send className="h-6 w-6" aria-hidden="true" />}
-              title="No submissions yet."
-              body="Pick one of your packs and submit it for review. A reviewer will check every card before it goes live."
-              action="Submit a pack"
+              title="Nothing published yet."
+              body="Pick one of your packs and publish it to the library. It goes live right away."
+              action="Publish a pack"
               onAction={() => setSubmitOpen(true)}
               secondaryAction="Go to my packs"
               onSecondaryAction={() => navigate("packs")}
@@ -308,15 +308,15 @@ export function LibraryScreen() {
                     </div>
                     <SubmissionStatusPill status={sub.status} />
                   </div>
-                  {sub.note ? <p className="mt-3 text-xs leading-5 text-ink/60">Note to reviewer: {sub.note}</p> : null}
+                  {sub.note ? <p className="mt-3 text-xs leading-5 text-ink/60">Note: {sub.note}</p> : null}
                   {sub.status === "rejected" && sub.reason ? (
                     <Notice tone="error" className="mt-3">
-                      Reviewer said: {sub.reason}
+                      Reason: {sub.reason}
                     </Notice>
                   ) : null}
                   {sub.status === "pending" ? (
                     <p className="mt-3 text-xs text-ink/55">
-                      Waiting for a reviewer. Later edits to your pack need a fresh submission, the approved version (if any) stays live until then.
+                      This legacy submission is still pending. Publish your pack again to make it live now.
                     </p>
                   ) : null}
                 </li>
@@ -340,8 +340,8 @@ export function LibraryScreen() {
 
 function SubmissionStatusPill({ status }: { status: SubmissionRow["status"] }) {
   const map = {
-    pending: { tone: "warning" as const, label: "Awaiting approval" },
-    approved: { tone: "success" as const, label: "Approved" },
+    pending: { tone: "warning" as const, label: "Publishing" },
+    approved: { tone: "success" as const, label: "Published" },
     rejected: { tone: "error" as const, label: "Rejected" },
     withdrawn: { tone: "neutral" as const, label: "Withdrawn" },
   }[status];
@@ -453,9 +453,9 @@ export function LibraryPackScreen({ libraryId }: { libraryId: string }) {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <Pill tone="lilac">{pack.course || "General"}</Pill>
-            <Pill tone="success">Approved</Pill>
+            <Pill tone="success">Published</Pill>
             <span className="text-xs text-ink/50">
-              {pluralize(cards.length, "card")} · approved {formatShortDate(data.approved_at)}
+              {pluralize(cards.length, "card")} · published {formatShortDate(data.approved_at)}
             </span>
           </div>
           <h1 className="mt-4 font-display text-5xl leading-[0.95] tracking-[-0.035em] text-ink sm:text-6xl">{pack.title}</h1>
@@ -574,13 +574,13 @@ export function LibraryPackScreen({ libraryId }: { libraryId: string }) {
                 <dd className="tabular-nums text-ink">{reversibleCount}</dd>
               </div>
               <div className="flex justify-between gap-2">
-                <dt>Version approved</dt>
+                <dt>Version published</dt>
                 <dd className="text-ink">{formatShortDate(data.approved_at)}</dd>
               </div>
             </dl>
             <p className="mt-4 text-[11px] leading-5 text-ink/45">
-              The library version is frozen. If the author edits their pack, the approved copy here stays live until a reviewer
-              approves the new version.
+              The library version is frozen. If the author edits their pack, the copy here stays live until they publish the
+              new version.
             </p>
           </Surface>
         </aside>

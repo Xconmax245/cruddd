@@ -2,8 +2,6 @@
 
 import type { ReactNode } from "react";
 import {
-  FileText,
-  Flag,
   KeySquare,
   LayoutDashboard,
   Library,
@@ -27,14 +25,11 @@ const ADMIN_TABS: Array<{ id: AdminScreen; label: string; icon: typeof LayoutDas
   { id: "admin-access-codes", label: "Access codes", icon: KeySquare },
   { id: "admin-users", label: "People", icon: UserRound },
   { id: "admin-library", label: "Library", icon: Library },
-  { id: "admin-feedback", label: "Feedback", icon: FileText },
-  { id: "review", label: "Review queue", icon: ShieldCheck },
-  { id: "reports", label: "Reports", icon: Flag },
+  { id: "review", label: "Reviews", icon: ShieldCheck },
 ];
 
 const MODERATION_TABS: Array<{ id: AdminScreen; label: string; icon: typeof LayoutDashboard }> = [
-  { id: "review", label: "Review queue", icon: ShieldCheck },
-  { id: "reports", label: "Reports", icon: Flag },
+  { id: "review", label: "Reviews", icon: ShieldCheck },
 ];
 
 export function AdminShell({

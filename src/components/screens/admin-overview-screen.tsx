@@ -20,7 +20,6 @@ import {
   type AdminUserRow,
   type FeedbackRow,
   type ReportRow,
-  type SubmissionRow,
 } from "@/lib/api";
 import { useApp } from "@/lib/app-context";
 import { useRemote } from "@/lib/use-remote";
@@ -34,7 +33,6 @@ interface OverviewData {
   codes: AccessCodeListItem[];
   library: AdminLibraryRow[];
   feedback: FeedbackRow[];
-  pendingSubmissions: SubmissionRow[];
   openReports: ReportRow[];
 }
 
@@ -92,12 +90,11 @@ export function AdminOverviewScreen() {
 
   const overview = useRemote<OverviewData>(
     async () => {
-      const [usersRes, codesRes, libraryRes, feedbackRes, submissionsRes, reportsRes] = await Promise.all([
+      const [usersRes, codesRes, libraryRes, feedbackRes, reportsRes] = await Promise.all([
         api<{ users: AdminUserRow[] }>("/api/admin/users"),
         api<{ codes: AccessCodeListItem[] }>("/api/admin/access-codes"),
         api<{ library: AdminLibraryRow[] }>("/api/admin/library"),
         api<{ feedback: FeedbackRow[] }>("/api/admin/feedback"),
-        api<{ submissions: SubmissionRow[] }>("/api/submissions?scope=queue&status=pending").catch(() => ({ submissions: [] })),
         api<{ reports: ReportRow[] }>("/api/reports?status=open").catch(() => ({ reports: [] })),
       ]);
       return {
@@ -105,7 +102,6 @@ export function AdminOverviewScreen() {
         codes: codesRes.codes,
         library: libraryRes.library,
         feedback: feedbackRes.feedback,
-        pendingSubmissions: submissionsRes.submissions,
         openReports: reportsRes.reports,
       };
     },
@@ -141,7 +137,6 @@ export function AdminOverviewScreen() {
   const codes = data?.codes ?? [];
   const library = data?.library ?? [];
   const feedback = data?.feedback ?? [];
-  const pendingReviews = data?.pendingSubmissions ?? [];
   const openReports = data?.openReports ?? [];
 
   const admins = users.filter((u) => u.role === "admin").length;
@@ -211,7 +206,7 @@ export function AdminOverviewScreen() {
               value={newFeedback}
               hint={`${feedback.length} message${feedback.length === 1 ? "" : "s"} in the inbox`}
               icon={CheckCircle2}
-              onClick={() => navigate("admin-feedback")}
+              onClick={() => navigate("review", { reviewTab: "ratings" })}
             />
           </div>
 
@@ -220,7 +215,7 @@ export function AdminOverviewScreen() {
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <p className="text-[11px] uppercase tracking-[0.14em] text-ink/45">Needs attention</p>
-                  <h2 className="mt-1 font-display text-2xl text-ink">Moderation queue</h2>
+                  <h2 className="mt-1 font-display text-2xl text-ink">Reviews needing attention</h2>
                 </div>
                 <ShieldCheck className="h-5 w-5 text-lavender-deep" aria-hidden="true" />
               </div>
@@ -229,34 +224,12 @@ export function AdminOverviewScreen() {
                   type="button"
                   onClick={() => {
                     playUiSound("interaction.tap");
-                    navigate("review");
+                    navigate("review", { reviewTab: "complaints" });
                   }}
                   className="flex items-center justify-between gap-3 rounded-2xl border border-border-soft bg-cloud px-4 py-3.5 text-left transition hover:border-lavender-deep"
                 >
                   <span>
-                    <span className="block text-sm text-ink">Submissions awaiting review</span>
-                    <span className="mt-0.5 block text-[11px] text-ink/50">
-                      Approve or reject student packs before they go live
-                    </span>
-                  </span>
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-xs tabular-nums ${
-                      pendingReviews.length > 0 ? "bg-warning/15 text-warning-ink" : "bg-surface-muted text-ink/50"
-                    }`}
-                  >
-                    {pendingReviews.length}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playUiSound("interaction.tap");
-                    navigate("reports");
-                  }}
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-border-soft bg-cloud px-4 py-3.5 text-left transition hover:border-lavender-deep"
-                >
-                  <span>
-                    <span className="block text-sm text-ink">Open card reports</span>
+                    <span className="block text-sm text-ink">Complaints about library cards</span>
                     <span className="mt-0.5 block text-[11px] text-ink/50">
                       Student flags about wrong or unclear library answers
                     </span>
@@ -270,6 +243,28 @@ export function AdminOverviewScreen() {
                     {openReports.length}
                   </span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playUiSound("interaction.tap");
+                    navigate("review", { reviewTab: "ratings" });
+                  }}
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-border-soft bg-cloud px-4 py-3.5 text-left transition hover:border-lavender-deep"
+                >
+                  <span>
+                    <span className="block text-sm text-ink">Ratings & feedback</span>
+                    <span className="mt-0.5 block text-[11px] text-ink/50">
+                      Student ratings and comments about studying in the app
+                    </span>
+                  </span>
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-xs tabular-nums ${
+                      newFeedback > 0 ? "bg-warning/15 text-warning-ink" : "bg-surface-muted text-ink/50"
+                    }`}
+                  >
+                    {newFeedback}
+                  </span>
+                </button>
               </div>
               <div className="mt-5 flex flex-wrap gap-2 border-t border-border-soft pt-4">
                 <Button size="sm" onClick={() => navigate("admin-access-codes")} iconLeft={<Plus className="h-3.5 w-3.5" />}>
@@ -278,8 +273,8 @@ export function AdminOverviewScreen() {
                 <Button size="sm" variant="secondary" onClick={() => navigate("admin-library")}>
                   Manage library
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => navigate("admin-feedback")}>
-                  Open feedback inbox
+                <Button size="sm" variant="ghost" onClick={() => navigate("review")}>
+                  Open reviews
                 </Button>
               </div>
             </Surface>
@@ -340,7 +335,7 @@ export function AdminOverviewScreen() {
                     type="button"
                     onClick={() => {
                       playUiSound("interaction.tap");
-                      navigate("admin-feedback");
+                      navigate("review", { reviewTab: "ratings" });
                     }}
                     className="inline-flex min-h-9 items-center gap-1 text-xs text-ink/55 hover:text-ink"
                   >
