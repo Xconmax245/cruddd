@@ -269,7 +269,7 @@ export function PacksScreen() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          ariaLabel={`Submit ${pack.title} to library`}
+                          ariaLabel={`Publish ${pack.title} to library`}
                           onClick={() => setSubmitPack(pack)}
                         >
                           <Send className="h-4 w-4" aria-hidden="true" />

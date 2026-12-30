@@ -62,6 +62,8 @@ export interface ActiveRun {
   packRef: string;
   packTitle: string;
   items: StudyItem[];
+  /** Ungraded flip-card revision session: no attempts, scoring or sync. */
+  revision?: boolean;
 }
 
 export interface RunRecordInput {

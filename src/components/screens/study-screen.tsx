@@ -14,6 +14,7 @@ import {
   Clock,
   Flame,
   Keyboard,
+  Layers,
   RotateCcw,
   Share2,
   Shuffle,
@@ -82,10 +83,17 @@ import {
   setSessionModal,
 } from "@/lib/prompts";
 
-const MODE_COPY: Record<PackMode, { label: string; hint: string }> = {
-  normal: { label: "Normal", hint: "See the question, type the answer." },
-  reverse: { label: "Reverse", hint: "See the answer, type the question." },
-};
+type StudyChoice = PackMode | "revision";
+
+const MODE_OPTIONS: Array<{ id: StudyChoice; label: string; hint: string }> = [
+  { id: "normal", label: "Normal quiz", hint: "See the question, then type the answer." },
+  { id: "reverse", label: "Reverse quiz", hint: "See the answer, then type the question." },
+  {
+    id: "revision",
+    label: "Revision · flip cards",
+    hint: "See the question, tap to flip for the answer. No typing, score or timer.",
+  },
+];
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                              */
@@ -190,8 +198,8 @@ function shuffleItems<T>(items: T[]): T[] {
 /* ------------------------------------------------------------------ */
 
 export function StudyFlow({ summaryData }: { summaryData: RunRecordInput | null }) {
-  const { screen } = useApp();
-  if (screen === "study") return <StudyRunScreen />;
+  const { screen, activeRun } = useApp();
+  if (screen === "study") return activeRun?.revision ? <RevisionRunScreen /> : <StudyRunScreen />;
   if (screen === "summary") return <SummaryScreen data={summaryData} />;
   return <StudySetupScreen />;
 }
@@ -214,6 +222,7 @@ function StudySetupScreen() {
     requestedPack ? requestedPack : (packs[0]?.id ?? "__none__"),
   );
   const [mode, setMode] = useState<PackMode>("normal");
+  const [revision, setRevision] = useState(false);
   const [order, setOrder] = useState<StudyOrder>("shuffled");
   const [timerChoice, setTimerChoice] = useState<"off" | "15" | "30" | "60" | "custom">("off");
   const [customTimer, setCustomTimer] = useState("45");
@@ -289,7 +298,8 @@ function StudySetupScreen() {
     return pack ? localCardsToStudyItems(pack.cards) : [];
   }, [sourceKey, packs, libraryDetail]);
 
-  const eligible = useMemo(() => allItems.filter((i) => itemEligible(i, mode)), [allItems, mode]);
+  const quizMode: PackMode = revision ? "normal" : mode;
+  const eligible = useMemo(() => allItems.filter((i) => itemEligible(i, quizMode)), [allItems, quizMode]);
   const eligibleCardCount = useMemo(() => new Set(eligible.map((i) => i.cardId)).size, [eligible]);
   const maxCards = Math.max(1, eligibleCardCount);
 
@@ -323,10 +333,13 @@ function StudySetupScreen() {
   const plainSummary = useMemo(() => {
     const packTitle = source?.packTitle ?? "this pack";
     const howMany = count === 1 ? "1 card" : count === eligibleCardCount ? `all ${count} cards` : `${count} cards`;
-    const timerText = timerSeconds === null ? "no timer" : `${timerSeconds} seconds per card`;
     const orderText = effectiveOrder === "priority" ? "mistakes first" : "in random order";
+    if (revision) {
+      return `${howMany} from ${packTitle}, ${orderText}. Tap each card to flip it over at your own pace.`;
+    }
+    const timerText = timerSeconds === null ? "no timer" : `${timerSeconds} seconds per card`;
     return `${howMany} from ${packTitle}, ${orderText}, ${timerText}.`;
-  }, [count, eligibleCardCount, source, effectiveOrder, timerSeconds]);
+  }, [count, eligibleCardCount, source, effectiveOrder, timerSeconds, revision]);
 
   const handleStart = async () => {
     setError(null);
@@ -336,13 +349,15 @@ function StudySetupScreen() {
     }
     if (eligible.length === 0) {
       setError(
-        mode === "reverse"
-          ? "This pack has no reversible text cards. Switch to normal mode, or turn on reverse mode for some cards in the pack editor."
-          : "This pack has no cards to study yet. Add a card first.",
+        revision
+          ? "This pack has no cards to revise yet. Add a card first."
+          : mode === "reverse"
+            ? "This pack has no reversible text cards. Switch to normal mode, or turn on reverse mode for some cards in the pack editor."
+            : "This pack has no cards to study yet. Add a card first.",
       );
       return;
     }
-    if (timerChoice === "custom" && timerSeconds === null) {
+    if (!revision && timerChoice === "custom" && timerSeconds === null) {
       setError(`Custom timer must be a whole number from ${TIMER_CUSTOM_MIN} to ${TIMER_CUSTOM_MAX} seconds.`);
       return;
     }
@@ -354,7 +369,7 @@ function StudySetupScreen() {
       try {
         const res = await api<{ ordered: string[] }>("/api/progress/priority", {
           method: "POST",
-          body: { pack_ref: `pack:${source.packId}`, mode },
+          body: { pack_ref: `pack:${source.packId}`, mode: quizMode },
         });
         const rank = new Map(res.ordered.map((ref, i) => [ref, i]));
         ordered.sort((a, b) => (rank.get(a.card_ref) ?? 9999) - (rank.get(b.card_ref) ?? 9999));
@@ -383,10 +398,10 @@ function StudySetupScreen() {
     const finalItems = picked.slice(0, LIMITS.cardsPerPack);
 
     const settings = {
-      mode,
+      mode: quizMode,
       order: effectiveOrder,
       count: Math.min(count, LIMITS.cardsPerPack),
-      timer_seconds: timerSeconds,
+      timer_seconds: revision ? null : timerSeconds,
     };
     const now = Date.now();
     const state = createRunState({ runId: null, settings, items: finalItems, now });
@@ -396,6 +411,7 @@ function StudySetupScreen() {
       packRef: source.packRef,
       packTitle: source.packTitle,
       items: finalItems,
+      ...(revision ? { revision: true } : {}),
     });
     setStarting(false);
     navigate("study");
@@ -440,16 +456,18 @@ function StudySetupScreen() {
         Pick a pack. The default settings are already the easiest way to study: every card, in random order, no timer.
       </p>
 
-      {activeRun && activeRun.state.phase !== "finished" && activeRun.state.attempts.length > 0 ? (
+      {activeRun && activeRun.state.phase !== "finished" && (activeRun.state.attempts.length > 0 || activeRun.revision) ? (
         <Surface tone="lilac" className="mt-6 flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
           <div>
-            <p className="text-sm text-ink">You stopped partway through “{activeRun.packTitle}”.</p>
+            <p className="text-sm text-ink">
+              {activeRun.revision ? "You stopped revising" : "You stopped partway through"} “{activeRun.packTitle}”.
+            </p>
             <p className="mt-0.5 text-xs text-ink/60">
-              Card {activeRun.state.index + 1} of {activeRun.state.items.length} is waiting.
+              Card {activeRun.state.index + 1} of {activeRun.items.length} is waiting.
             </p>
           </div>
           <Button onClick={() => navigate("study")}>
-            Continue
+            {activeRun.revision ? "Continue revising" : "Continue"}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>
         </Surface>
@@ -500,17 +518,23 @@ function StudySetupScreen() {
           {/* Direction */}
           <div className="mt-4">
             <p className="text-sm text-ink">Show me…</p>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              {(["normal", "reverse"] as PackMode[]).map((option) => {
-                const active = mode === option;
-                const disabled = option === "reverse" && !supportsReverse;
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              {MODE_OPTIONS.map((option) => {
+                const active = option.id === (revision ? "revision" : mode);
+                const disabled = option.id === "reverse" && !supportsReverse;
                 return (
                   <button
-                    key={option}
+                    key={option.id}
                     type="button"
                     onClick={() => {
                       playUiSound("interaction.tap");
-                      setMode(option);
+                      if (option.id === "revision") {
+                        setRevision(true);
+                        setMode("normal");
+                      } else {
+                        setRevision(false);
+                        setMode(option.id);
+                      }
                     }}
                     aria-pressed={active}
                     disabled={disabled}
@@ -519,11 +543,17 @@ function StudySetupScreen() {
                     }`}
                   >
                     <span className="flex items-center gap-2 text-sm text-ink">
-                      {option === "reverse" ? <RotateCcw className="h-4 w-4 text-lavender-deep" aria-hidden="true" /> : <Brain className="h-4 w-4 text-lavender-deep" aria-hidden="true" />}
-                      {option === "normal" ? "The question, then I type the answer" : "The answer, then I type the question"}
+                      {option.id === "revision" ? (
+                        <Layers className="h-4 w-4 shrink-0 text-lavender-deep" aria-hidden="true" />
+                      ) : option.id === "reverse" ? (
+                        <RotateCcw className="h-4 w-4 shrink-0 text-lavender-deep" aria-hidden="true" />
+                      ) : (
+                        <Brain className="h-4 w-4 shrink-0 text-lavender-deep" aria-hidden="true" />
+                      )}
+                      {option.label}
                     </span>
                     <span className="mt-1 text-xs text-ink/55">
-                      {disabled ? "None of these cards have reverse mode turned on." : MODE_COPY[option].hint}
+                      {disabled ? "None of these cards have reverse mode turned on." : option.hint}
                     </span>
                   </button>
                 );
@@ -609,6 +639,14 @@ function StudySetupScreen() {
           </div>
 
           {/* Timer */}
+          {revision ? (
+            <div className="mt-6">
+              <p className="text-sm text-ink">Relaxed revision</p>
+              <p className="mt-2 text-xs leading-5 text-ink/55">
+                No timer, no typing and no score. Flip each card when you are ready, at your own pace.
+              </p>
+            </div>
+          ) : (
           <div className="mt-6">
             <p className="text-sm text-ink">Timer per card?</p>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -668,6 +706,7 @@ function StudySetupScreen() {
                 : "If the time runs out, the card counts as missed."}
             </p>
           </div>
+          )}
 
           {/* Order (secondary) */}
           <div className="mt-6 border-t border-border-soft pt-4">
@@ -737,13 +776,13 @@ function StudySetupScreen() {
         <div className="sticky bottom-[calc(1rem+var(--safe-bottom))] z-10 rounded-[22px] border border-border-soft bg-cloud/95 p-4 shadow-[0_18px_44px_-24px_rgba(25,23,31,0.45)] backdrop-blur-sm sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0">
-              <Label>You&apos;ll study</Label>
+              <Label>{revision ? "You’ll revise" : "You’ll study"}</Label>
               <p className="mt-1.5 text-sm text-ink">
                 <SwapText text={plainSummary} />
               </p>
             </div>
             <Button size="lg" onClick={() => void handleStart()} disabled={!source || eligible.length === 0 || loadingSource} loading={starting}>
-              Start studying
+              {revision ? "Start revising" : "Start studying"}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Button>
           </div>
@@ -1336,6 +1375,338 @@ function StudyRunScreen() {
             </Button>
             <Button variant="destructive" onClick={handleLeave}>
               Stop studying
+            </Button>
+          </>
+        }
+      />
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Revision (ungraded flip cards)                                      */
+/* ------------------------------------------------------------------ */
+
+function RevisionRunScreen() {
+  const { activeRun, updateActiveRun, navigate } = useApp();
+  const reduce = useReducedMotion();
+  const [revealedKey, setRevealedKey] = useState<string | null>(null);
+  const [exitOpen, setExitOpen] = useState(false);
+
+  const run = activeRun;
+  const state = run?.state ?? null;
+  const items = run?.items ?? [];
+  const total = items.length;
+  const index = state?.index ?? 0;
+  const done = Boolean(state && (state.phase === "finished" || index >= total));
+  const item = !done && state ? ((items[index] as StudyItem | undefined) ?? null) : null;
+  const cardKey = state ? `${state.index}:${state.startedAt}` : "";
+  const revealed = revealedKey === cardKey;
+
+  const goToIndex = useCallback(
+    (nextIndex: number) => {
+      if (!run || !run.state) return;
+      updateActiveRun({
+        ...run,
+        state: {
+          ...run.state,
+          index: Math.max(0, Math.min(nextIndex, items.length)),
+          phase: nextIndex >= items.length ? "finished" : "question",
+          cardShownAt: Date.now(),
+        },
+      });
+      setRevealedKey(null);
+    },
+    [run, items.length, updateActiveRun],
+  );
+
+  const handleNext = useCallback(() => {
+    if (done || !state) return;
+    goToIndex(index + 1);
+  }, [done, state, index, goToIndex]);
+
+  const handlePrev = useCallback(() => {
+    if (index <= 0) return;
+    goToIndex(index - 1);
+  }, [index, goToIndex]);
+
+  const toggleReveal = useCallback(() => {
+    if (done) return;
+    setRevealedKey((current) => (current === cardKey ? null : cardKey));
+  }, [done, cardKey]);
+
+  useEffect(() => {
+    if (done) return;
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+      if (event.key === " " || event.key === "Enter") {
+        if (target?.tagName === "BUTTON") return;
+        event.preventDefault();
+        playUiSound("interaction.tap");
+        toggleReveal();
+      } else if (event.key === "ArrowRight") {
+        if (!revealed) return;
+        event.preventDefault();
+        handleNext();
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        handlePrev();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [done, revealed, toggleReveal, handleNext, handlePrev]);
+
+  if (!run || !state || items.length === 0) {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <EmptyState
+          title="Nothing to revise right now."
+          body="Pick a pack and start a revision session to flip through its cards."
+          action="Pick a pack"
+          onAction={() => navigate("setup")}
+        />
+      </div>
+    );
+  }
+
+  const leave = () => {
+    setExitOpen(false);
+    updateActiveRun(null);
+    navigate("setup");
+  };
+
+  if (done) {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <div className="flex items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-1.5 text-xs text-ink/55">
+            <Layers className="h-3.5 w-3.5" aria-hidden="true" /> Revision
+          </span>
+          <span className="text-xs tabular-nums text-ink/55">
+            {total} / {total}
+          </span>
+        </div>
+        <Surface className="mt-6 flex flex-col items-center px-6 py-12 text-center sm:px-10">
+          <span className="grid h-14 w-14 place-items-center rounded-full bg-lime text-ink">
+            <Check className="h-7 w-7" aria-hidden="true" />
+          </span>
+          <h1 className="mt-5 font-display text-4xl leading-none tracking-[-0.03em] text-ink sm:text-5xl">
+            Revision complete
+          </h1>
+          <p className="mt-3 max-w-sm text-sm leading-6 text-ink/60">
+            You flipped through {pluralize(total, "card")} from “{run.packTitle}”. No score, no pressure.
+          </p>
+          <div className="mt-7 flex flex-wrap justify-center gap-2.5">
+            <Button onClick={() => goToIndex(0)} iconLeft={<RotateCcw className="h-4 w-4" aria-hidden="true" />}>
+              Revise again
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                updateActiveRun(null);
+                navigate("setup");
+              }}
+            >
+              Study setup
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                updateActiveRun(null);
+                navigate("packs");
+              }}
+            >
+              Back to packs
+            </Button>
+          </div>
+        </Surface>
+      </div>
+    );
+  }
+
+  if (!item) return null;
+
+  const imageSrc = item.type === "picture" ? (item.imageDataUrl ?? item.image_path ?? null) : null;
+  const masks = item.masks ?? [];
+  const highlightMaskId = item.highlightMaskId;
+  const promptText = item.question || "What is highlighted?";
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      {/* top bar */}
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            playUiSound("interaction.tap");
+            setExitOpen(true);
+          }}
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm text-ink/55 transition hover:text-ink"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Exit
+        </button>
+        <div className="flex items-center gap-3">
+          <Pill tone="outline">Revision</Pill>
+          <span className="text-xs tabular-nums text-ink/55">
+            <span className="text-ink">{index + 1}</span> / {total}
+          </span>
+        </div>
+      </div>
+
+      <div className="mb-6 flex items-center gap-3">
+        <ProgressBar
+          value={index + (revealed ? 1 : 0)}
+          max={total}
+          label="Revision progress"
+          tone="lavender"
+          className="flex-1"
+        />
+      </div>
+
+      {/* Flip card */}
+      <div style={{ perspective: reduce ? undefined : "1500px" }}>
+        <motion.button
+          key={index}
+          type="button"
+          onClick={() => {
+            playUiSound("interaction.tap");
+            toggleReveal();
+          }}
+          aria-label={revealed ? "Hide answer and show the question" : "Reveal the answer"}
+          aria-expanded={revealed}
+          className="relative block w-full rounded-[28px] text-left outline-none focus-visible:ring-4 focus-visible:ring-lilac-mist"
+          style={{ transformStyle: "preserve-3d" }}
+          initial={false}
+          animate={{ rotateY: revealed ? 180 : 0 }}
+          transition={reduce ? { duration: 0 } : { duration: 0.55, ease: MOTION_EASE.standard }}
+        >
+          {/* Front: question only */}
+          <div
+            aria-hidden={revealed}
+            className="relative flex min-h-[340px] flex-col overflow-hidden rounded-[28px] border border-border-soft bg-cloud p-6 shadow-[0_22px_60px_-32px_rgba(25,23,31,0.35)] sm:min-h-[400px] sm:p-9"
+            style={{ backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden" }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="rounded-full bg-lilac-mist px-3 py-1 text-[10px] uppercase tracking-[0.14em] text-ink/80">
+                {item.type === "picture" ? "Picture · question" : "Question"}
+              </span>
+              {item.topic ? <span className="text-xs text-ink/50">{item.topic}</span> : null}
+            </div>
+
+            {imageSrc ? (
+              <div className="relative mt-6 overflow-hidden rounded-2xl border border-border-soft bg-surface-muted">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={imageSrc} alt="Picture card" className="block max-h-[40vh] w-full object-contain" draggable={false} />
+                {masks.map((mask) =>
+                  mask.id === highlightMaskId ? (
+                    <span
+                      key={mask.id}
+                      className="absolute rounded-lg border-[3px] border-lime bg-lime/15 shadow-[0_0_0_3px_rgba(199,243,107,0.45)]"
+                      style={{ left: `${mask.x * 100}%`, top: `${mask.y * 100}%`, width: `${mask.w * 100}%`, height: `${mask.h * 100}%` }}
+                      aria-hidden="true"
+                    />
+                  ) : null,
+                )}
+              </div>
+            ) : null}
+
+            <h1
+              className={`${imageSrc ? "mt-5" : "mt-8"} font-display text-3xl leading-[1.12] tracking-[-0.01em] text-ink sm:text-[2.5rem]`}
+            >
+              {item.type === "picture" ? item.question || "What is highlighted?" : item.question}
+            </h1>
+
+            <p className="mt-auto inline-flex items-center gap-2 pt-7 text-xs text-ink/45">
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Tap the card to reveal the answer
+            </p>
+          </div>
+
+          {/* Back: answer */}
+          <div
+            aria-hidden={!revealed}
+            className="absolute inset-0 flex min-h-[340px] flex-col overflow-y-auto rounded-[28px] border border-lavender/60 bg-lilac-mist/45 p-6 shadow-[0_22px_60px_-32px_rgba(25,23,31,0.35)] sm:min-h-[400px] sm:p-9"
+            style={{
+              backfaceVisibility: "hidden",
+              WebkitBackfaceVisibility: "hidden",
+              transform: "rotateY(180deg)",
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="rounded-full bg-cloud px-3 py-1 text-[10px] uppercase tracking-[0.14em] text-ink/80">
+                Answer
+              </span>
+              {item.topic ? <span className="text-xs text-ink/50">{item.topic}</span> : null}
+            </div>
+
+            <p className="mt-5 text-xs leading-5 text-ink/50">{item.type === "picture" ? promptText : item.question}</p>
+            <p className="mt-3 font-display text-3xl leading-[1.14] tracking-[-0.01em] text-ink sm:text-[2.4rem]">
+              {item.answer}
+            </p>
+
+            {item.alternatives.length > 0 ? (
+              <p className="mt-4 text-xs leading-5 text-ink/60">Also accepted: {item.alternatives.join("; ")}</p>
+            ) : null}
+            {item.source ? (
+              <p className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-full bg-cloud/70 px-2.5 py-1 text-[11px] text-ink/60">
+                <Target className="h-3 w-3" aria-hidden="true" />
+                Source: {item.source}
+              </p>
+            ) : null}
+
+            <p className="mt-auto inline-flex items-center gap-2 pt-7 text-xs text-ink/45">
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Tap the card to flip back to the question
+            </p>
+          </div>
+        </motion.button>
+      </div>
+
+      {/* controls */}
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[11px] leading-5 text-ink/40">
+          Tap the card or press Space to flip. Use ← → to move through cards.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="ghost"
+            onClick={handlePrev}
+            disabled={index === 0}
+            iconLeft={<ArrowLeft className="h-4 w-4" aria-hidden="true" />}
+          >
+            Previous
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={toggleReveal}
+            iconLeft={<RotateCcw className="h-4 w-4" aria-hidden="true" />}
+          >
+            {revealed ? "Show question" : "Show answer"}
+          </Button>
+          {revealed ? (
+            <Button onClick={handleNext}>
+              {index + 1 >= total ? "Finish revision" : "Next card"}
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      <Dialog
+        open={exitOpen}
+        onClose={() => setExitOpen(false)}
+        title="Stop revising?"
+        description="Revision mode is just for reading. Nothing needs to be saved."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setExitOpen(false)}>
+              Keep going
+            </Button>
+            <Button variant="destructive" onClick={leave}>
+              Stop revising
             </Button>
           </>
         }

@@ -40,6 +40,7 @@ export const RATE_LIMITS = {
   sync: { bucket: "sync", limit: 240, windowSeconds: 60, failClosed: false },
   imageUpload: { bucket: "image_upload", limit: 60, windowSeconds: 3600, failClosed: false },
   adminAction: { bucket: "admin_action", limit: 300, windowSeconds: 3600, failClosed: true },
+  libraryGuest: { bucket: "library_guest", limit: 180, windowSeconds: 60, failClosed: false },
 } as const satisfies Record<string, RateLimitRule>;
 
 export function hashKey(value: string): string {

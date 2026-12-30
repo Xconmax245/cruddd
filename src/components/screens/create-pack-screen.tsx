@@ -580,7 +580,7 @@ Turn notes into cards
               onClick={() => setSubmitOpen(true)}
               iconLeft={<Send className="h-4 w-4" aria-hidden="true" />}
             >
-              Submit to library
+              Publish to library
             </Button>
           ) : null}
           <Button variant="secondary" onClick={requestCancel}>

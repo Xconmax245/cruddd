@@ -87,6 +87,21 @@ describe("gradeAnswer", () => {
     expect(gradeAnswer("Ca2", "Ca2+", [])).toBe(false);
   });
 
+  it("accepts a meaningful phrase anywhere inside a longer sentence answer", () => {
+    expect(gradeAnswer("polyhydroxyl", "It contains a polyhydroxyl group on the ring.", [])).toBe(true);
+    expect(gradeAnswer("a polyhydroxyl group", "The molecule has a polyhydroxyl group attached.", [])).toBe(true);
+    expect(gradeAnswer("It has a polyhydroxyl group.", "Polyhydroxyl", [])).toBe(true);
+    expect(gradeAnswer("Nephron", "The functional unit of the kidney is the nephron.", [])).toBe(true);
+  });
+
+  it("does not turn sentence matching into loose keyword matching", () => {
+    expect(gradeAnswer("ileum", "The ilium is part of the pelvis.", [])).toBe(false);
+    expect(gradeAnswer("the", "The heart pumps blood around the body.", [])).toBe(false);
+    expect(gradeAnswer("polyhydroxyl", "This has a polyhydroxyl group and Na+ ions.", [])).toBe(false);
+    expect(gradeAnswer("Na", "Sodium is written Na+ in blood.", [])).toBe(false);
+    expect(gradeAnswer("polyhydroxyl", "polyhydroxyl group", [])).toBe(false);
+  });
+
   it("rejects blank answers even when the answer is blank", () => {
     expect(gradeAnswer("", "nephron", ["renal tubule"])).toBe(false);
     expect(gradeAnswer("   ", "nephron", [])).toBe(false);

@@ -147,3 +147,70 @@ export function buildPublicPack(
     cards,
   };
 }
+
+/**
+ * Public library directory (owner request 2026-12-30): guests may browse the
+ * approved, non-hidden library like signed-in students, but every item is
+ * projected through buildPublicPack so nothing private or hidden can leak.
+ * Pure so the filtering rules are unit testable.
+ */
+
+export interface PublicLibraryItem {
+  library_pack_id: string;
+  current_version_id: string;
+  title: string;
+  course: string;
+  description: string;
+  card_count: number;
+  topics: string[];
+  updated_at: string;
+}
+
+export interface PublicLibraryEntry {
+  library: PublicLibraryRow;
+  version: PublicVersionRow | null;
+  updated_at: string;
+}
+
+export interface PublicLibraryFilters {
+  q?: string;
+  course?: string;
+  topic?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export function buildPublicLibraryList(
+  rows: ReadonlyArray<PublicLibraryEntry>,
+  filters: PublicLibraryFilters = {},
+): { library: PublicLibraryItem[]; total: number } {
+  const needle = (filters.q ?? "").trim().toLowerCase();
+  const course = (filters.course ?? "").trim().toLowerCase();
+  const topic = (filters.topic ?? "").trim().toLowerCase();
+  const offset = Math.max(0, Math.floor(filters.offset ?? 0));
+  const limit = Math.min(100, Math.max(1, Math.floor(filters.limit ?? 30)));
+
+  const items: PublicLibraryItem[] = [];
+  for (const row of rows) {
+    const pack = buildPublicPack(row.library, row.version);
+    if (!pack) continue;
+    const topics = Array.from(new Set(pack.cards.map((c) => c.topic.trim()).filter(Boolean))).sort();
+    if (course && pack.course.toLowerCase() !== course) continue;
+    if (topic && !topics.some((t) => t.toLowerCase() === topic)) continue;
+    if (needle) {
+      const haystack = [pack.title, pack.course, topics.join(" ")].join(" ").toLowerCase();
+      if (!haystack.includes(needle)) continue;
+    }
+    items.push({
+      library_pack_id: pack.libraryPackId,
+      current_version_id: row.library.current_version_id ?? "",
+      title: pack.title,
+      course: pack.course,
+      description: pack.description,
+      card_count: pack.cardCount,
+      topics,
+      updated_at: row.updated_at,
+    });
+  }
+  return { library: items.slice(offset, offset + limit), total: items.length };
+}

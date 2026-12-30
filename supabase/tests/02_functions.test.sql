@@ -44,6 +44,15 @@ begin
   if public.crudd_grade('median', 'medial', array[]::text[]) then raise exception 'FAIL: median matched medial'; end if;
   if public.crudd_grade('car', 'card', array[]::text[]) then raise exception 'FAIL: car matched card'; end if;
 
+  -- Sentence answers accept a meaningful whole phrase inside them (and vice versa)
+  if not public.crudd_grade('polyhydroxyl', 'It contains a polyhydroxyl group on the ring.', array[]::text[]) then raise exception 'FAIL: short answer inside sentence'; end if;
+  if not public.crudd_grade('a polyhydroxyl group', 'The molecule has a polyhydroxyl group attached.', array[]::text[]) then raise exception 'FAIL: phrase inside sentence'; end if;
+  if not public.crudd_grade('It has a polyhydroxyl group.', 'Polyhydroxyl', array[]::text[]) then raise exception 'FAIL: sentence contains short answer'; end if;
+  if public.crudd_grade('ileum', 'The ilium is part of the pelvis.', array[]::text[]) then raise exception 'FAIL: sentence matched near-miss word'; end if;
+  if public.crudd_grade('the', 'The heart pumps blood around the body.', array[]::text[]) then raise exception 'FAIL: stopword matched sentence'; end if;
+  if public.crudd_grade('polyhydroxyl', 'This has a polyhydroxyl group and Na+ ions.', array[]::text[]) then raise exception 'FAIL: sentence with symbol matched loosely'; end if;
+  if public.crudd_grade('polyhydroxyl', 'polyhydroxyl group', array[]::text[]) then raise exception 'FAIL: short two-word fragment matched'; end if;
+
   -- Quotes unified (curly -> straight in candidate and expected)
   if not public.crudd_grade(U&'\201Ccardiac\201D output', '"cardiac" output', array[]::text[]) then raise exception 'FAIL: curly double quotes'; end if;
   if not public.crudd_grade('woman' || U&'\2019' || 's urine', 'woman''s urine', array[]::text[]) then raise exception 'FAIL: curly apostrophe'; end if;

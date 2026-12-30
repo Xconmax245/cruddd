@@ -2,14 +2,18 @@
  * GET /api/library?q=&course=&topic=&limit=&offset=
  * Browse and search the department library by title, course or topic.
  * Only approved, non-hidden library packs are returned (RLS enforces it too).
- * Signed-in students only, guests never reach library data.
+ * Signed-in students read through RLS; guests get the same list projected
+ * through the public loader (BUILD_DIRECTIVE §7 owner exception, 2026-12-30).
  */
 
 import type { NextRequest } from "next/server";
-import { json, intParam, route } from "@/backend/server/http";
+import { clientIp, json, intParam, route } from "@/backend/server/http";
 import { requireAuth } from "@/backend/server/auth";
 import { getUserClient } from "@/backend/server/supabase";
 import { throwIfError } from "@/backend/server/rpc";
+import { bearerToken } from "@/backend/server/http";
+import { enforceRateLimit, RATE_LIMITS } from "@/backend/server/rate-limit";
+import { loadPublicLibrary } from "@/backend/server/public-pack";
 import type { LibrarySnapshot } from "@/backend/core/types";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +35,6 @@ export interface LibraryListItem {
 }
 
 export const GET = route(async (req: NextRequest) => {
-  const auth = await requireAuth(req);
   const url = new URL(req.url);
   const q = sanitizeSearch(url.searchParams.get("q"));
   const course = sanitizeSearch(url.searchParams.get("course"));
@@ -39,6 +42,14 @@ export const GET = route(async (req: NextRequest) => {
   const limit = intParam(url, "limit", 30, 1, 100);
   const offset = intParam(url, "offset", 0, 0, 100000);
 
+  // Guests browse the approved library read-only via the public projection.
+  if (!bearerToken(req)) {
+    await enforceRateLimit(RATE_LIMITS.libraryGuest, clientIp(req));
+    const result = await loadPublicLibrary({ q, course, topic, limit, offset });
+    return json({ ...result, limit, offset });
+  }
+
+  const auth = await requireAuth(req);
   const supabase = getUserClient(auth.token);
 
   // Two-step read (RLS: current version rows are visible to active students).

@@ -12,9 +12,13 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  buildPublicLibraryList,
   buildPublicPack,
   isPublicPackId,
   publicImagePaths,
+  type PublicLibraryEntry,
+  type PublicLibraryFilters,
+  type PublicLibraryItem,
   type PublicLibraryRow,
   type PublicPackData,
   type PublicVersionRow,
@@ -80,4 +84,54 @@ export async function loadPublicPack(id: string): Promise<PublicPackData | null>
     // Env is read again below; let the admin client throw its normal error.
   }
   return loadPublicPackWith(getAdminClient(), id, bucket);
+}
+
+/* ------------------------------------------------------------------ */
+/* Public library directory (guests may browse; studying stays gated)   */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Testable core: list approved, non-hidden library packs for guests. Reads
+ * only library_packs + library_versions (same narrow tables as the public
+ * pack page) and projects every row through buildPublicPack.
+ */
+export async function loadPublicLibraryWith(
+  client: Pick<SupabaseClient, "from">,
+  filters: PublicLibraryFilters = {},
+): Promise<{ library: PublicLibraryItem[]; total: number }> {
+  const { data: packs, error: packError } = await client
+    .from("library_packs")
+    .select("id, current_version_id, hidden, updated_at")
+    .not("current_version_id", "is", null)
+    .eq("hidden", false)
+    .order("updated_at", { ascending: false })
+    .limit(500);
+  if (packError) throw new Error(`Could not load public library: ${packError.message}`);
+
+  const rows = (packs ?? []) as Array<{ id: string; current_version_id: string | null; hidden: boolean; updated_at: string }>;
+  const versionIds = rows.map((p) => p.current_version_id).filter((v): v is string => Boolean(v));
+  const versionsById = new Map<string, PublicVersionRow>();
+  if (versionIds.length > 0) {
+    const { data: versions, error: versionError } = await client
+      .from("library_versions")
+      .select("id, library_pack_id, snapshot, approved_at")
+      .in("id", versionIds);
+    if (versionError) throw new Error(`Could not load public library: ${versionError.message}`);
+    for (const v of (versions ?? []) as PublicVersionRow[]) versionsById.set(v.id, v);
+  }
+
+  const entries: PublicLibraryEntry[] = rows.map((row) => ({
+    library: { id: row.id, current_version_id: row.current_version_id, hidden: row.hidden },
+    version: row.current_version_id ? (versionsById.get(row.current_version_id) ?? null) : null,
+    updated_at: row.updated_at,
+  }));
+
+  return buildPublicLibraryList(entries, filters);
+}
+
+/** Production entry point used by the guest library browse API. */
+export async function loadPublicLibrary(
+  filters: PublicLibraryFilters = {},
+): Promise<{ library: PublicLibraryItem[]; total: number }> {
+  return loadPublicLibraryWith(getAdminClient(), filters);
 }

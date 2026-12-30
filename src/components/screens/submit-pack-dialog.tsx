@@ -60,7 +60,7 @@ function SubmitPackDialogInner({
       <Dialog
         open
         onClose={onClose}
-        title="Submit to library"
+        title="Publish to library"
         description="Sharing packs with the department library requires a signed-in account."
         footer={
           <>
@@ -80,7 +80,7 @@ function SubmitPackDialogInner({
       >
         <p className="text-sm leading-6 text-ink/65">
           Guest packs stay private on this device. When you create an account, you can import your
-          guest packs and submit them for a reviewer to publish in the library.
+          guest packs and publish them to the library.
         </p>
       </Dialog>
     );
@@ -136,8 +136,8 @@ function SubmitPackDialogInner({
 
     bumpData();
     toast({
-      title: "Submitted to library",
-      description: `"${activePack.title}" is waiting for a reviewer to check every card.`,
+      title: "Published to library",
+      description: `"${activePack.title}" is live in the library now.`,
       tone: "success",
     });
     onSubmitted?.(activePack.id);
@@ -148,11 +148,11 @@ function SubmitPackDialogInner({
     <Dialog
       open
       onClose={onClose}
-      title="Submit to library"
+      title="Publish to library"
       description={
         activePack
-          ? `Submit a frozen snapshot of "${activePack.title}" for department review.`
-          : "Choose one of your packs to submit for department review."
+          ? `Publish a frozen snapshot of "${activePack.title}" to the department library.`
+          : "Choose one of your packs to publish to the department library."
       }
       footer={
         <>
@@ -176,7 +176,7 @@ function SubmitPackDialogInner({
               disabled={!canSubmit}
               iconLeft={<Send className="h-4 w-4" aria-hidden="true" />}
             >
-              Submit for review
+              Publish pack
             </Button>
           )}
         </>
@@ -226,13 +226,13 @@ function SubmitPackDialogInner({
 
           {activePack && hasTextCards && pictureCardCount > 0 ? (
             <p className="text-xs leading-5 text-ink/60">
-              {pluralize(textCardCount, "text card")} and {pluralize(pictureCardCount, "picture card")}{" "}
-              will be reviewed.
+              {pluralize(textCardCount, "text card")} will be published. {pluralize(pictureCardCount, "picture card")} stay
+              private on this device.
             </p>
           ) : null}
 
           <Field
-            label="Note to reviewer (optional)"
+            label="Note (optional)"
             value={note}
             onChange={setNote}
             maxLength={LIMITS.userNote}
@@ -243,8 +243,8 @@ function SubmitPackDialogInner({
           />
 
           <p className="rounded-xl bg-surface-muted px-4 py-3 text-xs leading-5 text-ink/60">
-            Submitting saves a frozen snapshot. A reviewer checks every card before it goes live.
-            Later edits need a new submission — any already-approved version stays live until then.
+            Publishing saves a frozen snapshot and makes it live in the library right away. Later edits need a new
+            publish — the current library version stays live until then.
           </p>
 
           {error ? <Notice tone="error">{error}</Notice> : null}

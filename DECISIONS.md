@@ -83,6 +83,11 @@ Choices not covered directly by `BUILD_DIRECTIVE.md` or `UI_AND_MOTION_DIRECTIVE
 - **Picture cards.** If a snapshot contains picture cards, their storage paths are signed server-side for 10 minutes and only the signed URL is returned; raw paths stay on the server.
 - **Files of note:** BUILD.md/BACKEND.md do not exist in this repo; the exception is recorded here, in `BUILD_DIRECTIVE.md` §7, `README.md` §8 and `docs/API.md`.
 
+# Answer grading + flip-card revision (2026-12-30)
+
+- **Owner request: sentence-aware answer grading.** When one side is a full sentence (3+ words) and the other is a meaningful whole-word phrase inside it (4+ letters, not a common stopword), the answer is accepted even if the typed/shown wording is not word-for-word identical. This covers an AI-written long answer like "It contains a polyhydroxyl group..." accepting the typed "polyhydroxyl" and vice versa. Numbers and meaningful symbols (`+`, `-`, decimals) still require an exact match, and dangerous near-misses stay wrong. TypeScript (`src/backend/core/grade.ts`) and SQL (`0011_sentence_answer_grading.sql`) stay in sync.
+- **Flip-card revision mode.** Study setup gains a third option, **Revision · flip cards**: no typing, input, timer, confidence, scoring or scheduling. Each card shows the question alone; tapping the card (or Space/Enter) flips it with a 3D rotation to reveal the answer, and Next/Previous move through the deck. It uses a local `ActiveRun` with `revision: true` (no attempts, runs or sync rows are created, and the `pack_mode` database enum is untouched). Reduced motion skips the animated rotation.
+
 # Sensory UI sound layer (2026-12-29)
 
 - **Vendored core.** sensory-ui's dependency-free core engine, provider, config, hook and nine Web Audio sound packs (MIT) live in `src/components/ui/sensory-ui/` under the registry paths used by the official `shadcn-labs/sensory-ui` registry. It synthesizes all cues in the browser — no audio files, no network requests, no new npm dependencies. The app's own design-system primitives stay the UI layer; only the sound engine/provider is reused.

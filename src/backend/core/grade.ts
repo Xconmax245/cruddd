@@ -12,6 +12,13 @@
  *    Dangerous near-misses like "ileum"/"ilium" stay wrong; answers with
  *    numbers or meaningful symbols (+, -, decimals) still require an exact
  *    match.
+ *  - Owner-requested sentence forgiveness (2026-12-30): when one side is a
+ *    full sentence (3+ words) and the other is a meaningful whole-word phrase
+ *    (4+ letters, not a common stopword) inside it, accept it. For example a
+ *    long AI-written answer containing "polyhydroxyl" accepts the typed
+ *    "polyhydroxyl", and a pasted sentence containing the short card answer
+ *    is accepted too. Numbers and meaningful symbols still require an exact
+ *    match.
  *
  * The same implementation runs on the client (instant feedback, offline guests)
  * and on the server (authoritative grading for challenges). The SQL migration
@@ -128,6 +135,38 @@ function isCloseMatch(candidate: string, target: string): boolean {
   return false;
 }
 
+const SENTENCE_STOPWORDS = new Set([
+  "the", "and", "for", "with", "that", "this", "from", "into", "are", "was", "were",
+  "has", "have", "had", "not", "but", "you", "your", "can", "may", "also", "which",
+  "what", "when", "where", "who", "how", "all", "any", "each", "more", "most", "some",
+  "such", "than", "then", "they", "them", "their", "there", "these", "those", "will",
+  "would", "should", "could", "about", "after", "before", "between", "during", "under",
+  "over", "only", "very", "just", "like", "used", "using", "called", "known", "its",
+  "it's", "is", "of", "to", "in", "on", "at", "by", "as", "or", "if", "be", "do",
+  "does", "did", "an", "a",
+]);
+
+function plainPhrase(text: string): string {
+  return text.replace(/[^a-z' ]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Accept a meaningful phrase that appears whole inside a longer sentence (or
+ * the other way round). Keeps numbers and meaningful symbols strict.
+ */
+function isSentenceMatch(candidate: string, target: string): boolean {
+  if (!candidate || !target || candidate === target) return false;
+  if (/[0-9+-]/.test(candidate) || /[0-9+-]/.test(target)) return false;
+  const a = plainPhrase(candidate);
+  const b = plainPhrase(target);
+  if (!a || !b) return false;
+  const [shorter, longer] = a.length <= b.length ? [a, b] : [b, a];
+  if (shorter.length < 4) return false;
+  if (!shorter.includes(" ") && SENTENCE_STOPWORDS.has(shorter)) return false;
+  if (longer.split(" ").length < 3) return false;
+  return ` ${longer} `.includes(` ${shorter} `);
+}
+
 /** Accept an answer if it exactly matches the answer or any alternative after normalisation. */
 export function gradeAnswer(typed: string, answer: string, alternatives: readonly string[] = []): boolean {
   const candidate = normalizeAnswer(typed);
@@ -136,7 +175,7 @@ export function gradeAnswer(typed: string, answer: string, alternatives: readonl
   for (const raw of accepted) {
     if (typeof raw !== "string") continue;
     const target = normalizeAnswer(raw);
-    if (target !== "" && (candidate === target || isCloseMatch(candidate, target))) return true;
+    if (target !== "" && (candidate === target || isCloseMatch(candidate, target) || isSentenceMatch(candidate, target))) return true;
   }
   return false;
 }
