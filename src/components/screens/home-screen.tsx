@@ -316,7 +316,7 @@ export function HomeScreen() {
           },
           {
             label: "Department library",
-            hint: auth ? "Approved packs from classmates" : "Sign in to explore",
+            hint: auth ? "Published packs from classmates" : "Browse published packs",
             icon: Layers,
             onClick: () => navigate("library"),
             tone: "border border-border-soft bg-cloud text-ink",

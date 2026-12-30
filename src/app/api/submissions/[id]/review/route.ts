@@ -1,5 +1,6 @@
 /**
- * POST /api/submissions/[id]/review, approve or reject a pending submission.
+ * POST /api/submissions/[id]/review, legacy reviewer decision for a pending submission.
+ * Publishing is instant now; this remains only for compatibility with old pending rows.
  * Reviewer or admin only. A reviewer cannot approve their own submission
  * unless they are the only admin (enforced inside the RPC). Rejections need a
  * reason. Approval updates the live library version atomically.

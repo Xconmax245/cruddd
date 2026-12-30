@@ -5,7 +5,6 @@ import { playUiSound } from "@/components/providers/sensory-provider";
 import { useMemo, useState } from "react";
 import {
   Check,
-  CheckCircle2,
   Copy,
   FileText,
   Flag,
@@ -27,7 +26,6 @@ import {
   type FeedbackRow,
   type ReportRow,
   type Role,
-  type SubmissionRow,
 } from "@/lib/api";
 import { useApp } from "@/lib/app-context";
 import { useRemote } from "@/lib/use-remote";
@@ -62,223 +60,56 @@ function Gate({ title, body, actionLabel, onAction }: { title: string; body: str
 }
 
 /* ------------------------------------------------------------------ */
-/* Review queue (reviewer+)                                             */
+/* Reviews: complaints + ratings (reviewer+; ratings admin only)        */
 /* ------------------------------------------------------------------ */
 
-interface SnapshotShape {
-  pack?: { title?: string; course?: string; description?: string };
-  cards?: Array<{ question?: string; answer?: string; alternatives?: string[]; source?: string; topic?: string }>;
-}
-
-export function ReviewQueueScreen() {
+export function ReviewsScreen({ initialTab = "complaints" }: { initialTab?: "complaints" | "ratings" } = {}) {
   const { auth, navigate } = useApp();
-  const isStaff = auth?.profile.role === "reviewer" || auth?.profile.role === "admin";
-  const [status, setStatus] = useState<"pending" | "approved" | "rejected" | "all">("pending");
-  const queue = useRemote<{ submissions: SubmissionRow[] }>(
-    () => api(`/api/submissions?scope=${status === "all" ? "all" : "queue"}${status !== "all" ? `&status=${status}` : ""}`),
-    [auth?.user.id, status],
-    Boolean(auth) && isStaff,
-  );
-  const [decision, setDecision] = useState<{ submission: SubmissionRow; kind: "approved" | "rejected" } | null>(null);
-  const [reason, setReason] = useState("");
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const isAdmin = auth?.profile.role === "admin";
+  const isStaff = auth?.profile.role === "reviewer" || isAdmin;
+  const [tab, setTab] = useState<"complaints" | "ratings">(initialTab === "ratings" && isAdmin ? "ratings" : "complaints");
 
-  if (!auth) return <Gate title="Reviewers only." body="Sign in with a reviewer or admin account to see the review queue." actionLabel="Sign in" onAction={() => navigate("auth", { authMode: "login" })} />;
-  if (!isStaff) return <Gate title="Reviewers only." body="Your account doesn't have reviewer access. Ask a department admin if you should be reviewing submissions." actionLabel="Back to library" onAction={() => navigate("library")} />;
+  if (!auth) return <Gate title="Reviewers only." body="Sign in with a reviewer or admin account to see complaints and ratings." actionLabel="Sign in" onAction={() => navigate("auth", { authMode: "login" })} />;
+  if (!isStaff) return <Gate title="Reviewers only." body="Your account doesn't have reviewer access." actionLabel="Back to library" onAction={() => navigate("library")} />;
 
-  const decide = async () => {
-    if (!decision) return;
-    if (decision.kind === "rejected" && reason.trim().length === 0) {
-      setError("Give the submitter a reason when rejecting.");
-      return;
-    }
-    setPending(true);
-    setError(null);
-    try {
-      await api(`/api/submissions/${decision.submission.id}/review`, {
-        method: "POST",
-        body: { decision: decision.kind, reason: reason.trim() },
-      });
-      setPending(false);
-      toast({
-        title: decision.kind === "approved" ? "Submission approved" : "Submission rejected",
-        description: decision.kind === "approved" ? "The live library version was updated." : "The submitter will see your reason.",
-        tone: "success",
-      });
-      setDecision(null);
-      setReason("");
-      queue.reload();
-    } catch (err) {
-      setPending(false);
-      setError(friendly(err));
-    }
-  };
+  const activeTab = isAdmin ? tab : "complaints";
 
   return (
     <AdminShell
       screen="review"
-      title="Review queue"
-      description="Preview every card before approving. You cannot approve your own submission unless you are the only admin. The old approved version stays live until a new one is approved."
+      title="Reviews"
+      description="Complaints about library cards and ratings or feedback from students. Publishing a pack is instant, so there is no submission queue to review."
     >
-      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Submission status">
-        {(["pending", "approved", "rejected", "all"] as const).map((s) => (
-          <button
-            key={s}
-            type="button"
-            role="tab"
-            aria-selected={status === s}
-            onClick={() => {
-              if (status !== s) playUiSound("navigation.tab");
-              setStatus(s);
-            }}
-            className={`min-h-9 rounded-full px-3.5 text-xs capitalize transition ${
-              status === s ? "bg-ink text-cloud" : "border border-border-soft bg-cloud text-ink/60 hover:border-ink/30 hover:text-ink"
-            }`}
-          >
-            {s === "all" ? "All" : s}
-          </button>
-        ))}
-      </div>
-
-      {queue.loading ? (
-        <div className="mt-6">
-          <ScreenSkeleton rows={3} />
-        </div>
-      ) : queue.error ? (
-        <Notice tone="error" className="mt-6" action={<Button size="sm" variant="secondary" onClick={queue.reload}>Try again</Button>}>
-          {queue.error}
-        </Notice>
-      ) : (queue.data?.submissions.length ?? 0) === 0 ? (
-        <div className="mt-6">
-          <EmptyState
-            icon={<CheckCircle2 className="h-6 w-6" aria-hidden="true" />}
-            title={status === "pending" ? "Queue is clear." : "Nothing here."}
-            body={status === "pending" ? "No submissions are waiting for review. Enjoy the quiet." : "No submissions with that status."}
-          />
-        </div>
-      ) : (
-        <ul className="intro-list mt-6 space-y-3">
-          {queue.data?.submissions.map((sub) => {
-            const snap = (sub.snapshot ?? {}) as SnapshotShape;
-            const cards = snap.cards ?? [];
-            const isOwn = sub.submitted_by === auth.user.id;
+      {isAdmin ? (
+        <div className="mb-5 flex flex-wrap gap-1.5" role="tablist" aria-label="Review sections">
+          {([
+            { id: "complaints" as const, label: "Complaints", icon: Flag },
+            { id: "ratings" as const, label: "Ratings & feedback", icon: Star },
+          ]).map((item) => {
+            const Icon = item.icon;
             return (
-              <li key={sub.id} className="rounded-[22px] border border-border-soft bg-cloud p-5 sm:p-6">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="font-display text-2xl leading-tight text-ink">{snap.pack?.title ?? "Untitled pack"}</p>
-                    <p className="mt-1 text-xs text-ink/50">
-                      {snap.pack?.course || "General"} · by {sub.submitted_by_name ?? "Student"} · {timeAgo(sub.created_at)} ·{" "}
-                      {pluralize(cards.length, "card")}
-                    </p>
-                  </div>
-                  <Pill
-                    tone={
-                      sub.status === "approved" ? "success" : sub.status === "rejected" ? "error" : sub.status === "pending" ? "warning" : "neutral"
-                    }
-                  >
-                    {sub.status}
-                  </Pill>
-                </div>
-                {sub.note ? <p className="mt-3 rounded-xl bg-surface-muted px-3 py-2 text-xs leading-5 text-ink/65">Note: {sub.note}</p> : null}
-                {sub.reason ? <p className="mt-2 text-xs leading-5 text-ink/55">Reason: {sub.reason}</p> : null}
-
-                <details className="group mt-4">
-                  <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg text-xs text-ink/60 hover:text-ink">
-                    <span className="underline decoration-ink/20 underline-offset-4 group-open:no-underline">Preview every card ({cards.length})</span>
-                  </summary>
-                  <ol className="mt-3 max-h-96 space-y-2 overflow-y-auto rounded-xl bg-surface-muted/60 p-3">
-                    {cards.map((card, i) => (
-                      <li key={i} className="rounded-lg bg-cloud px-3 py-2.5 text-xs">
-                        <p className="text-sm text-ink">{card.question}</p>
-                        <p className="mt-1 text-ink/65">
-                          <span className="text-ink/40">Answer: </span>
-                          {card.answer}
-                          {card.alternatives && card.alternatives.length > 0 ? ` · also ${card.alternatives.join("; ")}` : ""}
-                        </p>
-                        {card.topic || card.source ? (
-                          <p className="mt-1 text-[11px] text-ink/40">{[card.topic, card.source].filter(Boolean).join(" · ")}</p>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ol>
-                </details>
-
-                {sub.status === "pending" ? (
-                  <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-border-soft pt-4">
-                    {isOwn ? (
-                      <p className="mr-auto self-center text-[11px] text-ink/45">Your own submission, another reviewer has to decide.</p>
-                    ) : null}
-                    <Button
-                      variant="destructive"
-                      onClick={() => {
-                        setDecision({ submission: sub, kind: "rejected" });
-                        setReason("");
-                        setError(null);
-                      }}
-                    >
-                      <X className="h-4 w-4" aria-hidden="true" />
-                      Reject
-                    </Button>
-                    <Button
-                      disabled={isOwn && auth.profile.role !== "admin"}
-                      onClick={() => {
-                        setDecision({ submission: sub, kind: "approved" });
-                        setReason("");
-                        setError(null);
-                      }}
-                    >
-                      <Check className="h-4 w-4" aria-hidden="true" />
-                      Approve
-                    </Button>
-                  </div>
-                ) : null}
-              </li>
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === item.id}
+                onClick={() => {
+                  if (activeTab !== item.id) playUiSound("navigation.tab");
+                  setTab(item.id);
+                }}
+                className={`inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-xs transition ${
+                  activeTab === item.id ? "bg-ink text-cloud" : "border border-border-soft bg-cloud text-ink/60 hover:border-ink/30 hover:text-ink"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                {item.label}
+              </button>
             );
           })}
-        </ul>
-      )}
+        </div>
+      ) : null}
 
-      <Dialog
-        open={decision !== null}
-        onClose={() => setDecision(null)}
-        title={decision?.kind === "approved" ? "Approve this submission?" : "Reject this submission?"}
-        description={
-          decision?.kind === "approved"
-            ? "It becomes the live library version immediately. Students can study and copy it right away."
-            : "The submitter keeps their private pack; they'll see your reason on their submissions list."
-        }
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setDecision(null)}>
-              Cancel
-            </Button>
-            <Button variant={decision?.kind === "approved" ? "primary" : "destructive"} loading={pending} onClick={() => void decide()}>
-              {decision?.kind === "approved" ? "Approve & publish" : "Reject with reason"}
-            </Button>
-          </>
-        }
-      >
-        {decision?.kind === "rejected" ? (
-          <Field
-            label="Reason for rejection"
-            required
-            multiline
-            rows={3}
-            value={reason}
-            onChange={(v) => {
-              setReason(v);
-              if (error) setError(null);
-            }}
-            maxLength={500}
-            error={error}
-            placeholder="e.g. Card 4 answer is wrong, the nerve is the femoral, not the obturator."
-          />
-        ) : error ? (
-          <Notice tone="error">{error}</Notice>
-        ) : null}
-      </Dialog>
+      {activeTab === "ratings" ? <AdminFeedbackScreen embedded /> : <ReportsScreen embedded />}
     </AdminShell>
   );
 }
@@ -287,7 +118,7 @@ export function ReviewQueueScreen() {
 /* Reports (reviewer+)                                                  */
 /* ------------------------------------------------------------------ */
 
-export function ReportsScreen() {
+export function ReportsScreen({ embedded = false }: { embedded?: boolean } = {}) {
   const { auth, navigate } = useApp();
   const isStaff = auth?.profile.role === "reviewer" || auth?.profile.role === "admin";
   const [status, setStatus] = useState<"open" | "resolved" | "dismissed">("open");
@@ -317,12 +148,8 @@ export function ReportsScreen() {
     }
   };
 
-  return (
-    <AdminShell
-      screen="reports"
-      title="Reports"
-      description="Students report wrong answers in library cards. Resolve the ones you fix (the author should submit a new version), or dismiss the ones that turn out fine."
-    >
+  const content = (
+    <>
       <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Report status">
         {(["open", "resolved", "dismissed"] as const).map((s) => (
           <button
@@ -439,6 +266,16 @@ export function ReportsScreen() {
       >
         <Field label="Resolution note (optional)" multiline rows={3} value={note} onChange={setNote} maxLength={500} error={error} />
       </Dialog>
+    </>
+  );
+  if (embedded) return content;
+  return (
+    <AdminShell
+      screen="reports"
+      title="Complaints"
+      description="Students report wrong answers in library cards. Resolve the ones you fix (the author should publish a new version), or dismiss the ones that turn out fine."
+    >
+      {content}
     </AdminShell>
   );
 }
@@ -784,7 +621,7 @@ export function AdminLibraryScreen() {
                   </p>
                   <p className="mt-1 text-[11px] text-ink/45">
                     {row.course || "General"} · {pluralize(row.card_count, "card")} · updated {timeAgo(row.updated_at)}
-                    {row.current_version_id ? "" : " · no approved version yet"}
+                    {row.current_version_id ? "" : " · no published version yet"}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -905,7 +742,7 @@ export function AdminLibraryScreen() {
 /* Admin: feedback                                                      */
 /* ------------------------------------------------------------------ */
 
-export function AdminFeedbackScreen() {
+export function AdminFeedbackScreen({ embedded = false }: { embedded?: boolean } = {}) {
   const { auth, navigate } = useApp();
   const isAdmin = auth?.profile.role === "admin";
   const [status, setStatus] = useState<"all" | "new" | "read" | "closed">("all");
@@ -932,12 +769,8 @@ export function AdminFeedbackScreen() {
     }
   };
 
-  return (
-    <AdminShell
-      screen="admin-feedback"
-      title="Feedback"
-      description="Everything students send through the feedback screen, newest first."
-    >
+  const content = (
+    <>
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         <Surface tone="lilac" className="p-4 sm:p-5">
           <div className="flex items-center gap-2">
@@ -1030,6 +863,16 @@ export function AdminFeedbackScreen() {
           ))}
         </ul>
       )}
+    </>
+  );
+  if (embedded) return content;
+  return (
+    <AdminShell
+      screen="admin-feedback"
+      title="Ratings & feedback"
+      description="Everything students send through the feedback screen, newest first."
+    >
+      {content}
     </AdminShell>
   );
 }

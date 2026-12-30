@@ -111,7 +111,7 @@ export function PublicPackView({ pack, shareUrl }: { pack: PublicPackData; share
               </p>
               <div>
                 <Label>{pack.cardCount === 1 ? "card" : "cards"}</Label>
-                <p className="mt-1 text-xs text-ink/50">Approved for public study</p>
+                <p className="mt-1 text-xs text-ink/50">Published for public study</p>
               </div>
             </div>
 
@@ -219,7 +219,7 @@ export function PublicPackView({ pack, shareUrl }: { pack: PublicPackData; share
           <Surface tone="muted" className="mt-11 p-5">
             <Label>Sharing note</Label>
             <p className="mt-2 text-xs leading-5 text-ink/55">
-              Only approved department library packs have public links. Private packs stay private, and only share material you are
+              Only published department library packs have public links. Private packs stay private, and only share material you are
               allowed to pass on.
             </p>
           </Surface>

@@ -70,6 +70,16 @@ export function AuthScreen() {
   const [forgotStatus, setForgotStatus] = useState<string | null>(null);
   const [forgotPending, setForgotPending] = useState(false);
 
+  // Return the user to the locked feature they tried to use (BUILD_DIRECTIVE §3).
+  const finishAuth = () => {
+    const next = params.afterSignIn;
+    if (next) {
+      navigate(next.screen, { libraryId: next.libraryId, resumeIntent: next.intent });
+      return;
+    }
+    goBack();
+  };
+
   const validate = (): boolean => {
     const next: FieldErrors = {};
     const codeOk = Boolean(accessCode.trim()) && isValidAccessCodeFormat(accessCode.trim());
@@ -112,7 +122,7 @@ export function AuthScreen() {
         await refreshAuth();
         // Offer the one-time guest import (BUILD_DIRECTIVE §3): ask on the next screen.
         setPending(false);
-        goBack();
+        finishAuth();
         return;
       }
       if (mode === "code") {
@@ -130,7 +140,7 @@ export function AuthScreen() {
         await refreshAuth();
         setPending(false);
         if (result.must_change_password) navigate("change-password");
-        else goBack();
+        else finishAuth();
         return;
       }
       const result = await authApi.login(email.trim().toLowerCase(), password);
@@ -139,7 +149,7 @@ export function AuthScreen() {
       if (result.must_change_password) {
         navigate("change-password");
       } else {
-        goBack();
+        finishAuth();
       }
     } catch (err) {
       setPending(false);
@@ -165,6 +175,7 @@ export function AuthScreen() {
   };
 
   const copy = COPY[mode];
+  const lockedIntent = params.afterSignIn?.intent;
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -186,6 +197,15 @@ export function AuthScreen() {
             </motion.h1>
           </AnimatePresence>
           <p className="mt-4 max-w-md text-sm leading-6 text-ink/60">{copy.body}</p>
+          {lockedIntent ? (
+            <Notice tone="info" className="mt-4 max-w-md">
+              {lockedIntent === "study"
+                ? "Sign in to study this library pack — we’ll take you straight back to it."
+                : lockedIntent === "copy"
+                  ? "Sign in to copy this pack into your own — we’ll take you straight back to it."
+                  : "Sign in to report a card — we’ll take you straight back to the pack."}
+            </Notice>
+          ) : null}
 
           <ul className="mt-8 space-y-3.5 text-sm text-ink/70">
             {[

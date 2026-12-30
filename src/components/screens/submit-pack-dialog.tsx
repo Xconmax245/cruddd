@@ -100,15 +100,15 @@ function SubmitPackDialogInner({
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!activePack) {
-      setError("Choose a pack to submit.");
+      setError("Choose a pack to publish.");
       return;
     }
     if (!online) {
-      setError("You appear to be offline. Connect to the internet to submit a pack.");
+      setError("You appear to be offline. Connect to the internet to publish a pack.");
       return;
     }
     if (!hasTextCards) {
-      setError("Add at least one text card before submitting to the library.");
+      setError("Add at least one text card before publishing to the library.");
       return;
     }
 
@@ -130,7 +130,7 @@ function SubmitPackDialogInner({
     setPending(false);
 
     if (!result.ok) {
-      setError(result.message ?? "Could not submit this pack. Please try again.");
+      setError(result.message ?? "Could not publish this pack. Please try again.");
       return;
     }
 
@@ -185,19 +185,19 @@ function SubmitPackDialogInner({
       {sortedPacks.length === 0 ? (
         <Notice tone="info">
           You do not have any packs yet. Create a pack with at least one text card first, then
-          submit it here.
+          publish it here.
         </Notice>
       ) : (
         <form id="submit-pack-form" onSubmit={handleSubmit} className="grid gap-4">
           {!online ? (
             <Notice tone="warning">
-              You appear to be offline. Submitting to the library requires a connection.
+              You appear to be offline. Publishing to the library requires a connection.
             </Notice>
           ) : null}
 
           {!initialPack ? (
             <label className="block">
-              <span className="mb-2 block text-xs text-ink/75">Pack to submit</span>
+              <span className="mb-2 block text-xs text-ink/75">Pack to publish</span>
               <select
                 value={selectedPackId}
                 onChange={(e) => {
@@ -220,7 +220,7 @@ function SubmitPackDialogInner({
 
           {activePack && !hasTextCards ? (
             <Notice tone="warning">
-              This pack has no text cards yet. Add at least one text card before submitting.
+              This pack has no text cards yet. Add at least one text card before publishing.
             </Notice>
           ) : null}
 

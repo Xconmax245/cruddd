@@ -11,7 +11,6 @@ import {
   ChevronDown,
   Download,
   FileText,
-  Flag,
   Gauge,
   Heart,
   Home,
@@ -81,14 +80,11 @@ const DESKTOP_ADMIN: Array<{ id: Screen; label: string; icon: typeof Home }> = [
   { id: "admin-access-codes", label: "Access codes", icon: KeySquare },
   { id: "admin-users", label: "People", icon: UserRound },
   { id: "admin-library", label: "Library", icon: Library },
-  { id: "admin-feedback", label: "Feedback", icon: FileText },
-  { id: "review", label: "Review queue", icon: ShieldCheck },
-  { id: "reports", label: "Reports", icon: Flag },
+  { id: "review", label: "Reviews", icon: ShieldCheck },
 ];
 
 const DESKTOP_MODERATION: Array<{ id: Screen; label: string; icon: typeof Home }> = [
-  { id: "review", label: "Review queue", icon: ShieldCheck },
-  { id: "reports", label: "Reports", icon: Flag },
+  { id: "review", label: "Reviews", icon: ShieldCheck },
 ];
 
 const BRAND_LOGO_SRC = "/icons/logo-mark.png";
@@ -147,11 +143,11 @@ const NAV_LOCATION: Record<Screen, NavLocation> = {
   feedback: { desktop: null, shortcut: "feedback", mobile: "more" },
   support: { desktop: null, shortcut: "support", mobile: "more" },
   review: { desktop: null, shortcut: null, mobile: "more", admin: "review" },
-  reports: { desktop: null, shortcut: null, mobile: "more", admin: "reports" },
+  reports: { desktop: null, shortcut: null, mobile: "more", admin: "review" },
   "admin-overview": { desktop: null, shortcut: null, mobile: "more", admin: "admin-overview" },
   "admin-users": { desktop: null, shortcut: null, mobile: "more", admin: "admin-users" },
   "admin-library": { desktop: null, shortcut: null, mobile: "more", admin: "admin-library" },
-  "admin-feedback": { desktop: null, shortcut: null, mobile: "more", admin: "admin-feedback" },
+  "admin-feedback": { desktop: null, shortcut: null, mobile: "more", admin: "review" },
   "admin-access-codes": { desktop: null, shortcut: null, mobile: "more", admin: "admin-access-codes" },
   auth: { desktop: null, shortcut: null, mobile: null },
 };
@@ -359,8 +355,7 @@ function UserMenu() {
     { label: "Challenges", icon: Swords, action: () => navigate("challenges") },
     { label: "Leaderboard", icon: Trophy, action: () => navigate("leaderboard") },
     { label: "Settings", icon: Settings2, action: () => navigate("settings") },
-    ...(isStaff && !isAdmin ? [{ label: "Review queue", icon: ShieldCheck, action: () => navigate("review") }] : []),
-    ...(isStaff && !isAdmin ? [{ label: "Reports", icon: Flag, action: () => navigate("reports") }] : []),
+    ...(isStaff && !isAdmin ? [{ label: "Reviews", icon: ShieldCheck, action: () => navigate("review") }] : []),
     ...(isAdmin ? [{ label: "Admin console", icon: LayoutDashboard, action: () => navigate("admin-overview") }] : []),
   ];
 
@@ -461,10 +456,7 @@ function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () => void
     { label: "Challenges", hint: "Duel a classmate with a link", icon: Swords, screen: "challenges" },
     { label: "Feedback", hint: "Tell us what to fix", icon: FileText, screen: "feedback" },
     ...(isStaff && !isAdmin
-      ? [{ label: "Review queue", hint: "Approve or reject submissions", icon: ShieldCheck, screen: "review" as Screen }]
-      : []),
-    ...(isStaff && !isAdmin
-      ? [{ label: "Reports", hint: "Resolve card reports", icon: Flag, screen: "reports" as Screen }]
+      ? [{ label: "Reviews", hint: "Resolve complaints about library cards", icon: ShieldCheck, screen: "review" as Screen }]
       : []),
     ...(isAdmin
       ? [

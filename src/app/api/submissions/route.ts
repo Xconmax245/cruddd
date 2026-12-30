@@ -1,7 +1,8 @@
 /**
- * GET  /api/submissions, the caller's submissions, or (reviewer+) the review
- *      queue with ?status=pending|approved|rejected.
- * POST /api/submissions, submit a pack to the library (frozen snapshot).
+ * GET  /api/submissions, the caller's submissions, or (reviewer+) submission
+ *      history with ?status=pending|approved|rejected.
+ * POST /api/submissions, publish a pack to the library immediately (frozen
+ *      snapshot, auto-approved and live in the same transaction).
  *
  * Rate-limited per user. The actual snapshot is built server-side by the
  * SECURITY DEFINER RPC, so a client cannot submit arbitrary content.

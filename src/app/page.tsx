@@ -70,7 +70,7 @@ import {
   AdminLibraryScreen,
   AdminUsersScreen,
   ReportsScreen,
-  ReviewQueueScreen,
+  ReviewsScreen,
 } from "@/components/screens/admin-screens";
 
 const SCREEN_TITLES: Partial<Record<Screen, string>> = {
@@ -94,7 +94,7 @@ const SCREEN_TITLES: Partial<Record<Screen, string>> = {
   summary: "Run summary · crudd",
   auth: "Sign in · crudd",
   "change-password": "Change password · crudd",
-  review: "Review queue · crudd",
+  review: "Reviews · crudd",
   reports: "Reports · crudd",
   "admin-users": "Admin · users · crudd",
   "admin-library": "Admin · library · crudd",
@@ -670,7 +670,7 @@ export function CruddApp(
   );
 
   /* ----------------------------- rendering ----------------------------- */
-  const routeKey = `${screen}:${params.libraryId ?? ""}:${params.challengeCode ?? ""}:${params.focus ?? ""}:${params.packId ?? ""}:${params.editPackId ?? ""}`;
+  const routeKey = `${screen}:${params.libraryId ?? ""}:${params.challengeCode ?? ""}:${params.focus ?? ""}:${params.packId ?? ""}:${params.editPackId ?? ""}:${params.reviewTab ?? ""}`;
 
   const content = (() => {
     if (!hydrated || authLoading) return <AuthSkeleton />;
@@ -715,7 +715,7 @@ export function CruddApp(
       case "change-password":
         return <ChangePasswordScreen />;
       case "review":
-        return <ReviewQueueScreen />;
+        return <ReviewsScreen initialTab={params.reviewTab} />;
       case "reports":
         return <ReportsScreen />;
       case "admin-overview":

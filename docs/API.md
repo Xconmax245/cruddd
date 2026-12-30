@@ -179,18 +179,18 @@ Body `{ title?, new_pack_id? }` → `201 { pack_id, card_count }` or `200 { pack
 
 ### `GET /api/submissions?scope=mine|queue|all&status=pending`
 - `mine` (default): `{ role, is_reviewer, submissions: [{ id, pack_id, status, reason, note, reviewed_at, created_at, content_hash, library: { library_pack_id, current_version_id, hidden } | null }] }`.
-- `queue` / `all` (reviewer+): `{ submissions: [{ …, snapshot, submitted_by_name }] }`.
+- `queue` / `all` (reviewer+): legacy submission history for compatibility (`{ submissions: [{ …, snapshot, submitted_by_name }] }`). New publishing is instant, so normal operation never creates pending submissions.
 
 ### `POST /api/submissions`
-Body `{ pack_id, note? }`. Snapshots the pack's text cards frozen. One pending submission per pack; identical content is idempotent (returns the existing one).
-`201 { submission }`. Errors: `422` empty pack, `409` already pending.
+Body `{ pack_id, note? }`. Publishes the pack to the library immediately: snapshots the text cards frozen, records an approved submission attributed to the author, and creates/updates the live library version in one transaction. Identical content is idempotent (returns the existing approved submission).
+`201 { submission }` with `status: "approved"`. Errors: `422` empty pack or over 500 cards.
 
 ### `PATCH /api/submissions/[id]`
-Withdraw your own pending submission. `200 { submission }`.
+Withdraw your own legacy pending submission. `200 { submission }`.
 
 ### `POST /api/submissions/[id]/review` (reviewer+)
-Body `{ decision: "approved" | "rejected", reason? }` (reason required for rejection). Approving your own submission is refused unless you are the only admin.
-`200 { submission }`. Approval updates the live library version atomically; the old approved version stays live until then.
+Legacy compatibility endpoint. Body `{ decision: "approved" | "rejected", reason? }` (reason required for rejection). Approving publishes immediately and self-approval is allowed; the old live version is kept as history.
+`200 { submission }`.
 
 ### `GET /api/reports?status=open|resolved|dismissed` (reviewer) or `?scope=mine`
 Reviewers: `{ reports: [{ id, card_ref, reporter_id, reason, note, status, resolved_by, resolved_at, resolution_note, created_at, library_pack_id, pack_title, card }] }`. Students: their own reports.

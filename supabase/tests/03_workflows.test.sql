@@ -40,10 +40,10 @@ insert into public.image_masks (card_id, x, y, w, h, answer, position) values
   ('a1000000-0000-4000-8000-0000000000c4', 0.1, 0.1, 0.2, 0.2, 'Nephron', 0);
 
 -- =====================================================================
--- 1. Submit -> review -> library visibility
+-- 1. Publish -> immediate library visibility -> copy/study refs
 -- =====================================================================
 
--- Students cannot submit someone else's pack, and no one can read the library yet.
+-- Students cannot publish someone else's pack, and no one can read the library yet.
 do $$
 declare
   v public.submissions;
@@ -54,11 +54,11 @@ begin
 
   begin
     perform public.crudd_submit_pack('a1000000-0000-4000-8000-000000000001', '');
-    raise exception 'FAIL: Tolu submitted Amina''s pack';
+    raise exception 'FAIL: Tolu published Amina''s pack';
   exception when no_data_found then null;
   end;
 
-  -- Tolu tries to approve a submission directly via the RPC: denied before anything exists.
+  -- Tolu tries to call the review RPC directly: denied before anything exists.
   begin
     perform public.crudd_review_submission('00000000-0000-4000-8000-000000000000', 'approved', '');
     raise exception 'FAIL: student called review';
@@ -66,11 +66,11 @@ begin
   end;
 
   select count(*) into n from public.library_packs;
-  if n <> 0 then raise exception 'FAIL: library visible before approval'; end if;
+  if n <> 0 then raise exception 'FAIL: library visible before publish'; end if;
   reset role;
 end $$;
 
--- Amina submits her pack (twice: idempotent, same pending submission returned).
+-- Amina publishes her pack: immediately approved, live in the library, idempotent.
 do $$
 declare
   v1 public.submissions;
@@ -82,7 +82,8 @@ begin
   set local role authenticated;
 
   v1 := public.crudd_submit_pack('a1000000-0000-4000-8000-000000000001', 'Kidney notes');
-  if v1.status <> 'pending' then raise exception 'FAIL: new submission not pending'; end if;
+  if v1.status <> 'approved' then raise exception 'FAIL: publishing did not approve immediately (status %)', v1.status; end if;
+  if v1.reviewed_by <> auth.uid() or v1.reviewed_at is null then raise exception 'FAIL: publish not attributed to the author'; end if;
   if (v1.snapshot -> 'pack' ->> 'title') <> 'Renal Basics' then raise exception 'FAIL: snapshot missing pack title'; end if;
   -- Picture cards are not frozen into library snapshots: 3 text cards only.
   if jsonb_array_length(v1.snapshot -> 'cards') <> 3 then raise exception 'FAIL: expected 3 text cards in snapshot, got %', jsonb_array_length(v1.snapshot -> 'cards'); end if;
@@ -93,114 +94,32 @@ begin
 
   v2 := public.crudd_submit_pack('a1000000-0000-4000-8000-000000000001', 'Kidney notes');
   if v2.id <> v1.id then raise exception 'FAIL: identical resubmission was not idempotent'; end if;
+  if v2.status <> 'approved' then raise exception 'FAIL: idempotent retry lost approved status'; end if;
 
   select count(*) into n from public.submissions where pack_id = 'a1000000-0000-4000-8000-000000000001' and status = 'pending';
-  if n <> 1 then raise exception 'FAIL: expected exactly one pending submission'; end if;
+  if n <> 0 then raise exception 'FAIL: publishing left a pending submission'; end if;
+  select count(*) into n from public.submissions where pack_id = 'a1000000-0000-4000-8000-000000000001' and status = 'approved';
+  if n <> 1 then raise exception 'FAIL: expected exactly one approved submission'; end if;
 
-  -- Frozen snapshot: editing the source card after submission does not change it.
-  update public.cards set answer = 'CHANGED AFTER SUBMIT' where id = 'a1000000-0000-4000-8000-0000000000c1';
+  -- Live library pack/version created immediately.
+  select count(*) into n from public.library_packs where source_pack_id = 'a1000000-0000-4000-8000-000000000001' and hidden = false and current_version_id is not null;
+  if n <> 1 then raise exception 'FAIL: publishing did not create a live library pack'; end if;
+  select count(*) into n from public.library_versions;
+  if n <> 1 then raise exception 'FAIL: publishing did not create exactly one library version'; end if;
+
+  -- Frozen snapshot: editing the source card after publishing does not change it.
+  update public.cards set answer = 'CHANGED AFTER PUBLISH' where id = 'a1000000-0000-4000-8000-0000000000c1';
   select * into v3 from public.submissions where id = v1.id;
-  if (v3.snapshot -> 'cards' -> 0 ->> 'answer') <> 'Nephron' then raise exception 'FAIL: snapshot was not frozen'; end if;
+  if (v3.snapshot -> 'cards' -> 0 ->> 'answer') <> 'Nephron' then raise exception 'FAIL: submission snapshot was not frozen'; end if;
+  if (select snapshot -> 'cards' -> 0 ->> 'answer' from public.library_versions limit 1) <> 'Nephron' then
+    raise exception 'FAIL: library snapshot was not frozen';
+  end if;
   -- Restore the source card.
   update public.cards set answer = 'Nephron' where id = 'a1000000-0000-4000-8000-0000000000c1';
   reset role;
 end $$;
 
--- Library still empty while pending; Amina sees her own submission; Tolu sees none.
-do $$
-declare
-  n bigint;
-begin
-  perform set_config('request.jwt.claims', '{"role":"authenticated","sub":"a0000000-0000-4000-8000-000000000005"}', true);
-  set local role authenticated;
-  select count(*) into n from public.library_packs;
-  if n <> 0 then raise exception 'FAIL: pending submission is visible in library'; end if;
-  select count(*) into n from public.library_versions;
-  if n <> 0 then raise exception 'FAIL: bibliary_versions visible before approval'; end if;
-  select count(*) into n from public.submissions;
-  if n <> 0 then raise exception 'FAIL: Tolu can read Amina''s submission'; end if;
-  reset role;
-
-  perform set_config('request.jwt.claims', '{"role":"authenticated","sub":"a0000000-0000-4000-8000-000000000001"}', true);
-  set local role authenticated;
-  select count(*) into n from public.submissions where submitted_by = auth.uid();
-  if n <> 1 then raise exception 'FAIL: Amina cannot read her own submission'; end if;
-  -- Amina (not a reviewer) cannot see anything in the library yet.
-  select count(*) into n from public.library_packs;
-  if n <> 0 then raise exception 'FAIL: author sees unapproved library pack'; end if;
-  reset role;
-end $$;
-
--- Reviewer rejects without a reason -> refused. Rejection with a reason works, status stored.
-do $$
-declare
-  v public.submissions;
-  v_id uuid;
-  n bigint;
-begin
-  select id into v_id from public.submissions where pack_id = 'a1000000-0000-4000-8000-000000000001' and status = 'pending';
-
-  perform set_config('request.jwt.claims', '{"role":"authenticated","sub":"a0000000-0000-4000-8000-000000000002"}', true);
-  set local role authenticated;
-
-  -- Reviewer sees the queue.
-  select count(*) into n from public.submissions where status = 'pending';
-  if n <> 1 then raise exception 'FAIL: reviewer cannot see pending queue'; end if;
-
-  begin
-    perform public.crudd_review_submission(v_id, 'rejected', '   ');
-    raise exception 'FAIL: rejection without reason accepted';
-  exception when invalid_parameter_value then null;
-  end;
-
-  v := public.crudd_review_submission(v_id, 'rejected', 'Please cite a source for card 3.');
-  if v.status <> 'rejected' or v.reason <> 'Please cite a source for card 3.' then raise exception 'FAIL: rejection not stored with reason'; end if;
-
-  -- Reviewing again is refused.
-  begin
-    perform public.crudd_review_submission(v_id, 'approved', '');
-    raise exception 'FAIL: reviewing an already-reviewed submission succeeded';
-  exception when check_violation then null;
-  end;
-  reset role;
-end $$;
-
--- Amina edits, resubmits and approves: wait, Amina cannot approve. Ruth approves.
-do $$
-declare
-  v public.submissions;
-  v_id uuid;
-  v_lib_id uuid;
-  v_version_id uuid;
-  n bigint;
-begin
-  perform set_config('request.jwt.claims', '{"role":"authenticated","sub":"a0000000-0000-4000-8000-000000000001"}', true);
-  set local role authenticated;
-  update public.cards set source = 'Guyton, ch. 26' where id = 'a1000000-0000-4000-8000-0000000000c3';
-  v := public.crudd_submit_pack('a1000000-0000-4000-8000-000000000001', 'Updated source');
-  if v.status <> 'pending' then raise exception 'FAIL: resubmission after rejection not pending'; end if;
-  v_id := v.id;
-
-  -- Amina cannot approve her own submission.
-  begin
-    perform public.crudd_review_submission(v_id, 'approved', '');
-    raise exception 'FAIL: student approved a submission';
-  exception when insufficient_privilege then null;
-  end;
-  reset role;
-
-  -- Ruth (reviewer) approves.
-  perform set_config('request.jwt.claims', '{"role":"authenticated","sub":"a0000000-0000-4000-8000-000000000002"}', true);
-  set local role authenticated;
-  v := public.crudd_review_submission(v_id, 'approved', '');
-  if v.status <> 'approved' then raise exception 'FAIL: approval failed'; end if;
-
-  select id, current_version_id into v_lib_id, v_version_id from public.library_packs where source_pack_id = 'a1000000-0000-4000-8000-000000000001';
-  if v_lib_id is null or v_version_id is null then raise exception 'FAIL: library pack/version not created'; end if;
-  reset role;
-end $$;
-
--- Now signed-in students read the approved library content; the snapshot is the new version.
+-- Signed-in students read the published library immediately; submissions stay private.
 do $$
 declare
   n bigint;
@@ -210,13 +129,16 @@ begin
   set local role authenticated;
 
   select count(*) into n from public.library_packs where hidden = false and current_version_id is not null;
-  if n <> 1 then raise exception 'FAIL: Tolu cannot see the approved library pack'; end if;
-
+  if n <> 1 then raise exception 'FAIL: Tolu cannot see the published library pack'; end if;
+  select count(*) into n from public.library_versions;
+  if n <> 1 then raise exception 'FAIL: Tolu cannot see the published library version'; end if;
   select snapshot into v_snap from public.library_versions limit 1;
   if jsonb_array_length(v_snap -> 'cards') <> 3 then raise exception 'FAIL: library snapshot should hold 3 text cards'; end if;
-  if (v_snap -> 'cards' -> 2 ->> 'source') <> 'Guyton, ch. 26' then raise exception 'FAIL: approved version is not the newest snapshot'; end if;
+  if (v_snap -> 'cards' -> 0 ->> 'answer') <> 'Nephron' then raise exception 'FAIL: published library snapshot has wrong answer'; end if;
+  select count(*) into n from public.submissions;
+  if n <> 0 then raise exception 'FAIL: Tolu can read Amina''s submission'; end if;
 
-  -- Students cannot write library tables directly.
+  -- Students cannot write library or submission tables directly.
   begin
     insert into public.library_packs (source_pack_id) values (null);
     raise exception 'FAIL: student inserted a library pack';
@@ -238,77 +160,93 @@ begin
   exception when insufficient_privilege then null;
   end;
   reset role;
+
+  perform set_config('request.jwt.claims', '{"role":"authenticated","sub":"a0000000-0000-4000-8000-000000000001"}', true);
+  set local role authenticated;
+  select count(*) into n from public.submissions where submitted_by = auth.uid() and status = 'approved';
+  if n <> 1 then raise exception 'FAIL: Amina cannot read her approved submission'; end if;
+  reset role;
 end $$;
 
 -- =====================================================================
--- 2. Old approved version stays live until a new one is approved
+-- 2. Republishing replaces the live version immediately; old kept as history
 -- =====================================================================
 do $$
 declare
   v_old_version uuid;
   v_new_sub public.submissions;
   v_live uuid;
+  n bigint;
 begin
   select current_version_id into v_old_version from public.library_packs where source_pack_id = 'a1000000-0000-4000-8000-000000000001';
 
   perform set_config('request.jwt.claims', '{"role":"authenticated","sub":"a0000000-0000-4000-8000-000000000001"}', true);
   set local role authenticated;
   update public.cards set answer = 'Nephron (edited)' where id = 'a1000000-0000-4000-8000-0000000000c1';
+  update public.cards set source = 'Guyton, ch. 26' where id = 'a1000000-0000-4000-8000-0000000000c3';
   v_new_sub := public.crudd_submit_pack('a1000000-0000-4000-8000-000000000001', 'Fix answer wording');
+  if v_new_sub.status <> 'approved' then raise exception 'FAIL: republish was not approved immediately'; end if;
   reset role;
 
-  -- While pending, the old version is still live.
+  -- The new version is live right away.
   select current_version_id into v_live from public.library_packs where source_pack_id = 'a1000000-0000-4000-8000-000000000001';
-  if v_live <> v_old_version then raise exception 'FAIL: live version changed before approval'; end if;
-
-  -- Reviewer sees both the live version and the pending snapshot.
-  perform set_config('request.jwt.claims', '{"role":"authenticated","sub":"a0000000-0000-4000-8000-000000000002"}', true);
-  set local role authenticated;
-  if (select snapshot -> 'cards' -> 0 ->> 'answer' from public.library_versions where id = v_old_version) <> 'Nephron' then
-    raise exception 'FAIL: live version content changed while new one is pending';
-  end if;
-  perform public.crudd_review_submission(v_new_sub.id, 'approved', '');
-  reset role;
-
-  select current_version_id into v_live from public.library_packs where source_pack_id = 'a1000000-0000-4000-8000-000000000001';
-  if v_live = v_old_version then raise exception 'FAIL: new version did not become live after approval'; end if;
+  if v_live = v_old_version then raise exception 'FAIL: new version did not become live immediately'; end if;
   if (select snapshot -> 'cards' -> 0 ->> 'answer' from public.library_versions where id = v_live) <> 'Nephron (edited)' then
     raise exception 'FAIL: new live version has wrong content';
   end if;
-  -- Old version row is kept as history.
-  if not exists (select 1 from public.library_versions where id = v_old_version) then raise exception 'FAIL: old version deleted'; end if;
+  if (select snapshot -> 'cards' -> 2 ->> 'source' from public.library_versions where id = v_live) <> 'Guyton, ch. 26' then
+    raise exception 'FAIL: new live version did not include the latest edit';
+  end if;
+  -- Old version row is kept as history with its original frozen content.
+  if (select snapshot -> 'cards' -> 0 ->> 'answer' from public.library_versions where id = v_old_version) <> 'Nephron' then
+    raise exception 'FAIL: old version history content changed';
+  end if;
+  select count(*) into n from public.library_versions;
+  if n <> 2 then raise exception 'FAIL: expected old + new version rows, got %', n; end if;
+
+  -- Republishing identical content again reuses the same approved submission/version.
+  perform set_config('request.jwt.claims', '{"role":"authenticated","sub":"a0000000-0000-4000-8000-000000000001"}', true);
+  set local role authenticated;
+  v_new_sub := public.crudd_submit_pack('a1000000-0000-4000-8000-000000000001', 'Fix answer wording');
+  if v_new_sub.status <> 'approved' then raise exception 'FAIL: idempotent republish status wrong'; end if;
+  reset role;
+  select count(*) into n from public.library_versions;
+  if n <> 2 then raise exception 'FAIL: identical republish created a duplicate version'; end if;
 end $$;
 
--- A reviewer cannot approve their own submission unless they are the only admin.
+-- Anyone can publish their own pack instantly, including reviewers and admins.
 do $$
 declare
   v_sub public.submissions;
+  v_ruth uuid := 'a0000000-0000-4000-8000-000000000002';
   v_ada uuid := 'a0000000-0000-4000-8000-000000000003';
+  n bigint;
 begin
-  -- Give Ruth a pack and a pending submission. Ruth is a reviewer, not an admin.
-  insert into public.packs (id, owner_id, title) values ('a2000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000002', 'Ruth pack');
+  insert into public.packs (id, owner_id, title) values ('a2000000-0000-4000-8000-000000000001', v_ruth, 'Ruth pack');
   insert into public.cards (pack_id, question, answer) values ('a2000000-0000-4000-8000-000000000001', 'Q1', 'A1');
+  insert into public.packs (id, owner_id, title) values ('a3000000-0000-4000-8000-000000000001', v_ada, 'Ada pack');
+  insert into public.cards (pack_id, question, answer) values ('a3000000-0000-4000-8000-000000000001', 'Q', 'A');
 
   perform set_config('request.jwt.claims', '{"role":"authenticated","sub":"a0000000-0000-4000-8000-000000000002"}', true);
   set local role authenticated;
   v_sub := public.crudd_submit_pack('a2000000-0000-4000-8000-000000000001', '');
-  begin
-    perform public.crudd_review_submission(v_sub.id, 'approved', '');
-    raise exception 'FAIL: reviewer approved own submission';
-  exception when insufficient_privilege then null;
-  end;
+  if v_sub.status <> 'approved' or v_sub.reviewed_by <> auth.uid() then
+    raise exception 'FAIL: reviewer own publish was not approved immediately';
+  end if;
   reset role;
 
-  -- Make Ada the only admin (demote anyone else), then Ada submits and approves own pack.
-  update public.profiles set role = 'student' where role = 'admin' and id <> v_ada;
-  insert into public.packs (id, owner_id, title) values ('a3000000-0000-4000-8000-000000000001', v_ada, 'Ada pack');
-  insert into public.cards (pack_id, question, answer) values ('a3000000-0000-4000-8000-000000000001', 'Q', 'A');
   perform set_config('request.jwt.claims', '{"role":"authenticated","sub":"a0000000-0000-4000-8000-000000000003"}', true);
   set local role authenticated;
   v_sub := public.crudd_submit_pack('a3000000-0000-4000-8000-000000000001', '');
-  v_sub := public.crudd_review_submission(v_sub.id, 'approved', '');
-  if v_sub.status <> 'approved' then raise exception 'FAIL: sole admin could not approve own submission'; end if;
+  if v_sub.status <> 'approved' or v_sub.reviewed_by <> auth.uid() then
+    raise exception 'FAIL: admin own publish was not approved immediately';
+  end if;
   reset role;
+
+  select count(*) into n from public.library_packs where source_pack_id in ('a2000000-0000-4000-8000-000000000001', 'a3000000-0000-4000-8000-000000000001') and hidden = false and current_version_id is not null;
+  if n <> 2 then raise exception 'FAIL: own-published library packs not live'; end if;
+  select count(*) into n from public.submissions where status = 'pending';
+  if n <> 0 then raise exception 'FAIL: instant publish left pending submissions'; end if;
 end $$;
 
 -- =====================================================================

@@ -30,10 +30,24 @@ export interface NavParams {
   focus?: "history" | "scoreboard" | "mistakes" | "topics" | "calendar" | "exams";
   /** Preselected tab on the auth screen. */
   authMode?: "signup" | "login";
+  /** Preselected section on the Reviews screen. */
+  reviewTab?: "complaints" | "ratings";
   /** Which mistakes deck to study (card refs). */
   retryRefs?: string[];
   /** AI import screen opened from the guide dialog with the prompt already copied (false = clipboard was blocked). */
   promptCopied?: boolean;
+  /**
+   * Where to go after a successful sign-in (BUILD_DIRECTIVE §3: "A locked
+   * feature explains why, prompts sign-up, then returns the user to it").
+   * `intent` resumes the action the guest tapped once they land on the pack.
+   */
+  afterSignIn?: {
+    screen: "library";
+    libraryId?: string;
+    intent?: "study" | "copy" | "report";
+  };
+  /** Action to resume once the user lands on a library pack after signing in. */
+  resumeIntent?: "study" | "copy" | "report";
 }
 
 export interface AuthState {

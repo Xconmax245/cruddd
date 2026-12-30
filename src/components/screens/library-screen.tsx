@@ -2,7 +2,7 @@
 
 import { playUiSound } from "@/components/providers/sensory-provider";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import {
   ArrowRight,
@@ -41,6 +41,31 @@ function friendly(err: unknown): string {
   return err instanceof ApiClientError ? err.message : "Something went wrong. Please try again.";
 }
 
+/** Copy a library pack into the caller's own packs. Shared by the button and post-sign-in resume. */
+async function runCopy(
+  libraryPackId: string,
+  setCopying: (busy: boolean) => void,
+  setCopied: (done: boolean) => void,
+): Promise<void> {
+  setCopying(true);
+  try {
+    const result = await api<{ pack_id: string; card_count?: number; already_copied?: boolean }>(
+      `/api/library/${libraryPackId}/copy`,
+      { method: "POST", body: { new_pack_id: toUuid(`copy:${libraryPackId}`) } },
+    );
+    setCopying(false);
+    setCopied(true);
+    toast({
+      title: result.already_copied ? "Already copied" : "Copied to your packs",
+      description: "You can edit your copy without touching the library version.",
+      tone: "success",
+    });
+  } catch (err) {
+    setCopying(false);
+    toast({ title: "Could not copy the pack", description: friendly(err), tone: "error" });
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Library browse                                                       */
 /* ------------------------------------------------------------------ */
@@ -54,6 +79,7 @@ export function LibraryScreen() {
   const [tab, setTab] = useState<"browse" | "mine">("browse");
   const [submitOpen, setSubmitOpen] = useState(false);
 
+  // Guests may browse the published library read-only; studying/copying asks them to sign in.
   const browse = useRemote<{ library: LibraryListItem[]; total: number }>(
     async () => {
       const params = new URLSearchParams({ limit: "100" });
@@ -63,7 +89,7 @@ export function LibraryScreen() {
       return api(`/api/library?${params.toString()}`);
     },
     [submittedQuery, course, topic],
-    Boolean(auth),
+    true,
   );
 
   const mine = useRemote<{ submissions: SubmissionRow[]; is_reviewer: boolean }>(
@@ -71,30 +97,6 @@ export function LibraryScreen() {
     [auth?.user.id],
     Boolean(auth) && tab === "mine",
   );
-
-  if (!auth) {
-    return (
-      <div className="mx-auto max-w-3xl">
-        <Label>Department library</Label>
-        <h1 className="mt-4 font-display text-5xl leading-none tracking-[-0.04em] text-ink sm:text-6xl">Library</h1>
-        <p className="mt-4 max-w-md text-sm leading-6 text-ink/60">
-          Published packs shared by classmates across the department. Studying from the library needs a signed-in account.
-        </p>
-        <div className="mt-8">
-          <EmptyState
-            tone="playful"
-            icon={<Library className="h-6 w-6" aria-hidden="true" />}
-            title="The library lives behind the login."
-            body="Sign in (or create an account) to browse, study and copy published department packs. Your guest packs stay private on this device."
-            action="Sign in or create account"
-            onAction={() => navigate("auth", { authMode: "login" })}
-            secondaryAction="Back to my packs"
-            onSecondaryAction={() => navigate("packs")}
-          />
-        </div>
-      </div>
-    );
-  }
 
   const items = browse.data?.library ?? [];
   const courses = Array.from(new Set(items.map((i) => i.course).filter(Boolean))).sort();
@@ -111,40 +113,48 @@ export function LibraryScreen() {
             Published packs from classmates. Study them directly or copy one into your own packs to edit and keep.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            variant="secondary"
-            onClick={() => setSubmitOpen(true)}
-            iconLeft={<Send className="h-4 w-4" aria-hidden="true" />}
-          >
-            Publish a pack
-          </Button>
-          <div className="flex rounded-[14px] bg-surface-muted p-1" role="tablist" aria-label="Library views">
-            {(
-              [
-                { id: "browse", label: "Browse" },
-                { id: "mine", label: "My submissions" },
-              ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === t.id}
-                onClick={() => {
-                  if (tab !== t.id) playUiSound("navigation.tab");
-                  setTab(t.id);
-                }}
-                className={`min-h-10 rounded-[10px] px-4 text-sm transition ${
-                  tab === t.id ? "bg-cloud text-ink shadow-[0_2px_8px_rgba(25,23,31,0.08)]" : "text-ink/55 hover:text-ink"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
+        {auth ? (
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              variant="secondary"
+              onClick={() => setSubmitOpen(true)}
+              iconLeft={<Send className="h-4 w-4" aria-hidden="true" />}
+            >
+              Publish a pack
+            </Button>
+            <div className="flex rounded-[14px] bg-surface-muted p-1" role="tablist" aria-label="Library views">
+              {(
+                [
+                  { id: "browse", label: "Browse" },
+                  { id: "mine", label: "My submissions" },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === t.id}
+                  onClick={() => {
+                    if (tab !== t.id) playUiSound("navigation.tab");
+                    setTab(t.id);
+                  }}
+                  className={`min-h-10 rounded-[10px] px-4 text-sm transition ${
+                    tab === t.id ? "bg-cloud text-ink shadow-[0_2px_8px_rgba(25,23,31,0.08)]" : "text-ink/55 hover:text-ink"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        ) : null}
       </div>
+
+      {!auth ? (
+        <Notice tone="info" className="mt-6">
+          Browsing openly. Sign in when you want to study a pack, copy it or report a card — your guest packs stay private on this device.
+        </Notice>
+      ) : null}
 
       {tab === "browse" ? (
         <>
@@ -353,31 +363,38 @@ function SubmissionStatusPill({ status }: { status: SubmissionRow["status"] }) {
 /* ------------------------------------------------------------------ */
 
 export function LibraryPackScreen({ libraryId }: { libraryId: string }) {
-  const { auth, navigate } = useApp();
+  const { auth, navigate, params } = useApp();
   const [copied, setCopied] = useState(false);
   const [copying, setCopying] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [reportCard, setReportCard] = useState<{ id: string; question: string; answer: string } | null>(null);
+  /** Guest tried an action that needs an account; explains why before prompting. */
+  const [signInFor, setSignInFor] = useState<"study" | "copy" | "report" | null>(null);
+  const resumed = useRef(false);
 
-  const detail = useRemote<LibraryDetail>(() => api(`/api/library/${libraryId}`), [libraryId], Boolean(auth));
+  // Guests can read published packs; class stats only exist for signed-in users.
+  const detail = useRemote<LibraryDetail>(() => api(`/api/library/${libraryId}`), [libraryId, Boolean(auth)], true);
 
-  if (!auth) {
-    return (
-      <div className="mx-auto max-w-3xl">
-        <Label>Department library</Label>
-        <h1 className="mt-4 font-display text-5xl leading-none tracking-[-0.04em] text-ink">Sign in to open this pack.</h1>
-        <div className="mt-8">
-          <EmptyState
-            icon={<Library className="h-6 w-6" aria-hidden="true" />}
-            title="Library packs need an account."
-            body="Signed-in students can study and copy approved department packs. Guest packs stay private on this device."
-            action="Sign in or create account"
-            onAction={() => navigate("auth", { authMode: "login" })}
-          />
-        </div>
-      </div>
-    );
-  }
+  // After signing in from a locked action, resume it on the pack they came from.
+  useEffect(() => {
+    if (!auth || resumed.current) return;
+    const intent = params.resumeIntent;
+    if (!intent) return;
+    if (intent === "study") {
+      resumed.current = true;
+      navigate("setup", { packId: `lib:${libraryId}` });
+      return;
+    }
+    if (intent === "copy" && detail.data) {
+      resumed.current = true;
+      void runCopy(detail.data.library_pack_id, setCopying, setCopied);
+    }
+  }, [auth, params.resumeIntent, libraryId, navigate, detail.data]);
+
+  const askSignIn = (intent: "study" | "copy" | "report") => {
+    playUiSound("overlay.expand");
+    setSignInFor(intent);
+  };
 
   if (detail.loading) {
     return (
@@ -407,6 +424,7 @@ export function LibraryPackScreen({ libraryId }: { libraryId: string }) {
   const statsByCard = new Map((data.card_stats ?? []).map((s) => [s.card_ref, s]));
 
   const handleStudy = () => {
+    if (!auth) return askSignIn("study");
     navigate("setup", { packId: `lib:${data.library_pack_id}` });
   };
 
@@ -426,23 +444,8 @@ export function LibraryPackScreen({ libraryId }: { libraryId: string }) {
   };
 
   const handleCopy = async () => {
-    setCopying(true);
-    try {
-      const result = await api<{ pack_id: string; card_count?: number; already_copied?: boolean }>(
-        `/api/library/${data.library_pack_id}/copy`,
-        { method: "POST", body: { new_pack_id: toUuid(`copy:${data.library_pack_id}`) } },
-      );
-      setCopying(false);
-      setCopied(true);
-      toast({
-        title: result.already_copied ? "Already copied" : "Copied to your packs",
-        description: "You can edit your copy without touching the library version.",
-        tone: "success",
-      });
-    } catch (err) {
-      setCopying(false);
-      toast({ title: "Could not copy the pack", description: friendly(err), tone: "error" });
-    }
+    if (!auth) return askSignIn("copy");
+    await runCopy(data.library_pack_id, setCopying, setCopied);
   };
 
   return (
@@ -500,6 +503,10 @@ export function LibraryPackScreen({ libraryId }: { libraryId: string }) {
                       type="button"
                       onClick={() => {
                         playUiSound("interaction.tap");
+                        if (!auth) {
+                          askSignIn("report");
+                          return;
+                        }
                         setReportCard({ id: card.id, question: card.question, answer: card.answer });
                       }}
                       aria-label={`Report an error in card ${index + 1}`}
@@ -523,17 +530,21 @@ export function LibraryPackScreen({ libraryId }: { libraryId: string }) {
               <Button size="lg" fullWidth onClick={handleStudy} disabled={cards.length === 0}>
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
                 Study this pack
-              </Button>
-              <Button
+              </Button>              <Button
                 variant="secondary"
                 fullWidth
                 loading={copying}
                 onClick={() => void handleCopy()}
                 iconLeft={copied ? <Check className="h-4 w-4 text-success" /> : <Copy className="h-4 w-4" />}
               >
-                {copied ? "Copied to my packs" : "Copy to my packs"}
+                {copied ? "Copied to my packs" : auth ? "Copy to my packs" : "Sign in to copy"}
               </Button>
             </div>
+            {!auth ? (
+              <Notice tone="info" className="mt-4">
+                Reading is open to everyone. Studying or copying needs a free account — takes a moment.
+              </Notice>
+            ) : null}
             <div className="mt-5 border-t border-border-soft pt-4">
               <Label>Share with anyone</Label>
               <p className="mt-2 text-xs leading-5 text-ink/60">
@@ -589,6 +600,42 @@ export function LibraryPackScreen({ libraryId }: { libraryId: string }) {
       <ReportDialog
         card={reportCard}
         onClose={() => setReportCard(null)}
+      />
+
+      {/* Guest taps Study / Copy / Report: explain why an account is needed, then go to sign-in. */}
+      <Dialog
+        open={signInFor !== null}
+        onClose={() => setSignInFor(null)}
+        title={
+          signInFor === "study"
+            ? "Sign in to study this pack"
+            : signInFor === "copy"
+              ? "Sign in to copy this pack"
+              : "Sign in to report a card"
+        }
+        description={
+          signInFor === "study"
+            ? "Studying from the library saves your progress, streaks and mistakes to your account. It takes a moment to sign in or create one."
+            : signInFor === "copy"
+              ? "Copies live in your own packs, so they need an account to stay synced. Your guest packs stay private on this device."
+              : "Reports go to the reviewers, so we need an account to send the result back to you."
+        }
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setSignInFor(null)}>
+              Keep browsing
+            </Button>
+            <Button
+              onClick={() => {
+                const intent = signInFor ?? undefined;
+                setSignInFor(null);
+                navigate("auth", { authMode: "login", afterSignIn: { screen: "library", libraryId, intent } });
+              }}
+            >
+              Sign in or create account
+            </Button>
+          </>
+        }
       />
     </div>
   );

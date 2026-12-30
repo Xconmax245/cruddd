@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildPublicLibraryList,
   buildPublicPack,
   isPublicPackId,
   publicImagePaths,
@@ -91,5 +92,51 @@ describe("public pack projection", () => {
 
   it("lists only picture-card image paths for signing", () => {
     expect(publicImagePaths(version.snapshot)).toEqual(["owner-private/picture.png"]);
+  });
+});
+
+describe("public library directory projection", () => {
+  const entry = {
+    library: { id: LIB_ID, current_version_id: VERSION_ID, hidden: false },
+    version,
+    updated_at: "2026-12-30T09:00:00.000Z",
+  };
+
+  it("projects only safe fields for published, non-hidden packs", () => {
+    const result = buildPublicLibraryList([entry]);
+    expect(result.total).toBe(1);
+    expect(result.library[0]).toMatchObject({
+      library_pack_id: LIB_ID,
+      title: "Upper limb",
+      course: "Anatomy",
+      card_count: 2,
+      topics: ["Thorax", "Upper limb"],
+    });
+    const serialized = JSON.stringify(result);
+    expect(serialized).not.toContain("amina@example.edu.ng");
+    expect(serialized).not.toContain("owner-private/picture.png");
+    expect(serialized).not.toContain("image_paths");
+  });
+
+  it("drops hidden packs, pending packs and mismatched versions", () => {
+    const hidden = { ...entry, library: { ...entry.library, hidden: true } };
+    const pending = { ...entry, library: { ...entry.library, current_version_id: null }, version: null };
+    const wrongVersion = { ...entry, version: { ...version, id: "33333333-3333-4333-8333-333333333333" } };
+    expect(buildPublicLibraryList([hidden, pending, wrongVersion]).total).toBe(0);
+  });
+
+  it("filters by search, course and topic, then paginates", () => {
+    const count = (filters: Parameters<typeof buildPublicLibraryList>[1]) =>
+      buildPublicLibraryList([entry], filters).total;
+    expect(count({ q: "limb" })).toBe(1);
+    expect(count({ q: "kidney" })).toBe(0);
+    expect(count({ course: "anatomy" })).toBe(1);
+    expect(count({ course: "physiology" })).toBe(0);
+    expect(count({ topic: "thorax" })).toBe(1);
+    expect(count({ topic: "pelvis" })).toBe(0);
+
+    const paged = buildPublicLibraryList([entry], { limit: 1, offset: 1 });
+    expect(paged.total).toBe(1);
+    expect(paged.library).toEqual([]);
   });
 });
