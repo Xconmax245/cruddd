@@ -13,8 +13,6 @@ import {
   Plus,
   Sparkles,
   Trash2,
-  Wand2,
-  X,
 } from "lucide-react";
 import {
   AI_PROMPT,
@@ -29,8 +27,7 @@ import { makeId, type LocalCard, type LocalPack } from "@/lib/guest-store";
 import { BackLink, Button, Field, Label, Notice, toast } from "@/components/ui/primitives";
 import { pluralize } from "@/lib/format";
 import { createPackToServer } from "@/lib/remote-packs";
-
-const GUIDE_KEY = "crudd.createAiGuide.v1";
+import { AiCardsGuideDialog } from "@/components/modals/ai-cards-guide-dialog";
 
 interface DraftCard {
   id: string;
@@ -77,12 +74,17 @@ function draftFromFields(fields: CardFields): DraftCard {
 }
 
 export function ImportScreen() {
-  const { auth, savePack, navigate, bumpData } = useApp();
+  const { auth, savePack, navigate, bumpData, params } = useApp();
 
   const [stage, setStage] = useState<"start" | "preview">("start");
   const [showGuide, setShowGuide] = useState(false);
-  const [promptCopied, setPromptCopied] = useState(false);
-  const [showPromptText, setShowPromptText] = useState(false);
+  // "copied" = clipboard now holds the prompt; "manual" = clipboard was blocked
+  // (or arrived that way from the guide dialog), so show the prompt to copy by hand.
+  const [promptState, setPromptState] = useState<"idle" | "copied" | "manual">(
+    params.promptCopied === undefined ? "idle" : params.promptCopied ? "copied" : "manual",
+  );
+  const promptCopied = promptState !== "idle";
+  const showPromptText = promptState === "manual";
   const [fallbackOpen, setFallbackOpen] = useState(false);
   const [rawText, setRawText] = useState("");
   const [startError, setStartError] = useState<string | null>(null);
@@ -95,38 +97,24 @@ export function ImportScreen() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // 3-step guide on first visit only.
+  // Arriving from the guide dialog: confirm the copy (or point to the text box).
   useEffect(() => {
-    try {
-      if (window.localStorage.getItem(GUIDE_KEY) !== "1") {
-        const id = window.setTimeout(() => setShowGuide(true), 0);
-        return () => window.clearTimeout(id);
-      }
-    } catch {
-      // Private mode: show the guide without storing the flag.
-    }
-    return undefined;
-  }, []);
-
-  const dismissGuide = () => {
-    setShowGuide(false);
-    try {
-      window.localStorage.setItem(GUIDE_KEY, "1");
-    } catch {
-      // Ignore storage errors.
-    }
-  };
+    if (params.promptCopied === undefined) return;
+    const copied = params.promptCopied;
+    const id = window.setTimeout(() => {
+      toast({ title: copied ? "Prompt copied" : "Copy the prompt below", tone: copied ? "success" : "info" });
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [params.promptCopied]);
 
   const handleGetPrompt = async () => {
     setStartError(null);
     try {
       await navigator.clipboard.writeText(AI_PROMPT);
-      setPromptCopied(true);
-      setShowPromptText(false);
+      setPromptState("copied");
       toast({ title: "Prompt copied", tone: "success" });
     } catch {
-      setPromptCopied(true);
-      setShowPromptText(true);
+      setPromptState("manual");
       toast({ title: "Copy the prompt below", tone: "info" });
     }
   };
@@ -263,43 +251,19 @@ export function ImportScreen() {
           Two taps: get a short prompt for ChatGPT or Gemini, then paste their reply back here as flashcards.
         </p>
 
-        {showGuide ? (
-          <section data-aos="fade-up" className="mt-6 rounded-[22px] border border-lavender-deep/30 bg-lilac-mist/50 p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <Label>How it works</Label>
-                <p className="mt-1 text-xs text-ink/60">Three quick steps. This guide only shows once.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  playUiSound("interaction.tap");
-                  dismissGuide();
-                }}
-                className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-xs text-ink/60 hover:bg-cloud hover:text-ink"
-              >
-                Got it <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </div>
-            <ol className="mt-4 grid gap-3 sm:grid-cols-3">
-              {[
-                { icon: Sparkles, title: "1. Get the prompt", body: "Tap “Get cards from AI”. We copy it for you." },
-                { icon: Wand2, title: "2. Ask your AI", body: "Open ChatGPT or Gemini, paste the prompt, attach your notes." },
-                { icon: ClipboardPaste, title: "3. Paste the reply", body: "Copy the AI’s answer, tap “Paste my cards”, check and save." },
-              ].map((step) => (
-                <li key={step.title} className="rounded-2xl border border-border-soft bg-cloud p-4">
-                  <span className="grid h-10 w-10 place-items-center rounded-full bg-lilac-mist text-lavender-deep">
-                    <step.icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <p className="mt-3 text-sm font-medium text-ink">{step.title}</p>
-                  <p className="mt-1 text-xs leading-5 text-ink/60">{step.body}</p>
-                </li>
-              ))}
-            </ol>
-          </section>
-        ) : null}
+        <button
+          type="button"
+          onClick={() => {
+            playUiSound("overlay.expand");
+            setShowGuide(true);
+          }}
+          className="mt-4 inline-flex min-h-10 items-center gap-1.5 rounded-lg text-xs text-ink/55 underline decoration-ink/20 underline-offset-4 transition hover:text-ink"
+        >
+          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+          How it works
+        </button>
 
-        <div className="mt-7 grid gap-3 sm:grid-cols-2">
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
           <button
             type="button"
             onClick={() => {
@@ -314,7 +278,11 @@ export function ImportScreen() {
             <span className="mt-4 block">
               <span className="block font-display text-2xl text-ink">Get cards from AI</span>
               <span className="mt-1 block text-xs leading-5 text-ink/55">
-                {promptCopied ? "Prompt copied — open ChatGPT or Gemini below." : "Copies a short prompt for ChatGPT or Gemini."}
+                {promptState === "copied"
+                  ? "Prompt copied — open ChatGPT or Gemini below."
+                  : promptState === "manual"
+                    ? "Couldn’t copy automatically — select the prompt below."
+                    : "Copies a short prompt for ChatGPT or Gemini."}
               </span>
             </span>
           </button>
@@ -343,7 +311,11 @@ export function ImportScreen() {
           <section data-aos="fade-up" data-aos-delay="60" className="mt-5 rounded-[22px] border border-border-soft bg-cloud p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-sm text-ink">Copied. Open your AI app, paste, and attach your notes.</p>
+                <p className="text-sm text-ink">
+                  {promptState === "copied"
+                    ? "Copied. Open your AI app, paste, and attach your notes."
+                    : "Copy the prompt below, then open your AI app and attach your notes."}
+                </p>
                 <p className="mt-1 text-xs leading-5 text-ink/55">
                   When it replies with your cards, copy the reply and tap “Paste my cards”.
                 </p>
@@ -455,6 +427,16 @@ export function ImportScreen() {
             Add cards by hand
           </Button>
         </div>
+
+        <AiCardsGuideDialog
+          open={showGuide}
+          onClose={() => setShowGuide(false)}
+          onContinue={(copied) => {
+            setShowGuide(false);
+            setPromptState(copied ? "copied" : "manual");
+            toast({ title: copied ? "Prompt copied" : "Copy the prompt below", tone: copied ? "success" : "info" });
+          }}
+        />
       </div>
     );
   }

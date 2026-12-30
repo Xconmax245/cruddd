@@ -32,6 +32,8 @@ export interface NavParams {
   authMode?: "signup" | "login";
   /** Which mistakes deck to study (card refs). */
   retryRefs?: string[];
+  /** AI import screen opened from the guide dialog with the prompt already copied (false = clipboard was blocked). */
+  promptCopied?: boolean;
 }
 
 export interface AuthState {

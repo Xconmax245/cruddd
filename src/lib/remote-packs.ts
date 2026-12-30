@@ -46,34 +46,39 @@ export async function createPackToServer(pack: LocalPack, previousCards: LocalCa
       },
     });
 
-    const previousIds = new Set(previousCards.map((c) => c.id));
     const currentIds = new Set(pack.cards.map((c) => c.id));
+    const textCards = pack.cards.flatMap((card, index) =>
+      card.type === "text"
+        ? [
+            {
+              id: uuidFields(card.id),
+              type: "text" as const,
+              question: card.question,
+              answer: card.answer,
+              alternatives: card.alternatives,
+              source: card.source,
+              topic: card.topic,
+              reversible: card.reversible,
+              image_id: null,
+              position: index,
+              updated_at: card.updatedAt,
+            },
+          ]
+        : [],
+    );
+    const deletedCardIds = previousCards
+      .filter((card) => !currentIds.has(card.id))
+      .map((card) => uuidFields(card.id));
 
-    for (const [index, card] of pack.cards.entries()) {
-      if (card.type !== "text") continue;
-      await api("/api/cards", {
+    if (textCards.length > 0 || deletedCardIds.length > 0) {
+      await api("/api/cards/bulk", {
         method: "POST",
         body: {
-          id: uuidFields(card.id),
           pack_id: packId,
-          type: "text",
-          question: card.question,
-          answer: card.answer,
-          alternatives: card.alternatives,
-          source: card.source,
-          topic: card.topic,
-          reversible: card.reversible,
-          image_id: null,
-          position: index,
-          updated_at: card.updatedAt,
+          cards: textCards,
+          deleted_card_ids: deletedCardIds,
         },
       });
-    }
-
-    for (const removed of previousCards) {
-      if (currentIds.has(removed.id)) continue;
-      if (!previousIds.has(removed.id)) continue;
-      await api(`/api/cards/${uuidFields(removed.id)}`, { method: "DELETE" });
     }
 
     return { ok: true };

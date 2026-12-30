@@ -94,6 +94,9 @@ PATCH body `{ title, course?, description?, updated_at? }`. DELETE is a soft del
 Body: `{ id?, pack_id, type: "text" | "picture", question, answer, alternatives?, source?, topic?, reversible?, image_id?, position?, updated_at? }`.
 Rules: question ≤ 500, answer ≤ 120, no `|` in any field, picture cards need `image_id` and cannot be reversible, max 500 cards per pack, max 10 alternatives. `201/200 { card }` or `{ card: null, stale: true }`.
 
+### `POST /api/cards/bulk`
+Body: `{ pack_id, cards: [{ id, ...card fields }], deleted_card_ids?: uuid[] }` (max 500 cards, max 1 MB). Saves a pack's cards in one request: upserts each card under the same validation, newest-edit-wins and 500-card cap rules as `POST /api/cards`, then soft-deletes any listed cards in that pack. `200 { saved, stale, deleted }`.
+
 ### `PATCH /api/cards/[id]` · `DELETE /api/cards/[id]`
 Same fields minus `pack_id`. `DELETE` soft-deletes.
 

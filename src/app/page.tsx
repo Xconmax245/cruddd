@@ -41,6 +41,8 @@ import { applyAttemptsToReview, makeId } from "@/lib/guest-store";
 import { pushRunToServer } from "@/lib/run-remote";
 import { flushRatingQueue } from "@/lib/rating-queue";
 import { createPackToServer } from "@/lib/remote-packs";
+import { hasSeenAiGuide, markAiGuideSeen, shouldAutoOpenAiGuide } from "@/lib/ai-guide";
+import { AiCardsGuideDialog } from "@/components/modals/ai-cards-guide-dialog";
 import { useSensoryUI } from "@/components/ui/sensory-ui/config/provider";
 import { AppShell } from "@/components/shell/app-shell";
 import { Button, Dialog, Notice, Toaster, toast } from "@/components/ui/primitives";
@@ -198,6 +200,11 @@ export function CruddApp(
   const [importError, setImportError] = useState<string | null>(null);
   const [importNote, setImportNote] = useState<string | null>(null);
 
+  // One-time "make cards with AI" guide: opens once for a new user with no
+  // packs, wherever they land (Library is the default first screen).
+  const [aiGuideOpen, setAiGuideOpen] = useState(false);
+  const aiGuideChecked = useRef(false);
+
   // Study run in progress. A public pack link starts directly in the guest
   // study flow with the server-approved snapshot.
   const [activeRun, setActiveRun] = useState<ActiveRun | null>(() =>
@@ -330,6 +337,33 @@ export function CruddApp(
     return () => window.clearTimeout(id);
   }, [auth, hydrated]);
 
+  /* ---------------- one-time "make cards with AI" guide ---------------- */
+  useEffect(() => {
+    // Wait for local data and auth; never compete with onboarding dialogs or
+    // drop over a study run, a shared challenge link or a public pack link.
+    if (!hydrated || authLoading || aiGuideChecked.current) return;
+    if (pendingGuestImport) return;
+    if (initialChallengeCode || initialPublicPack) return;
+    if (auth?.profile.must_change_password) return;
+    if (screen === "study" || screen === "summary" || screen === "auth" || screen === "change-password") return;
+    if (!shouldAutoOpenAiGuide({ hydrated, packCount: localData.packs.read().length, seen: hasSeenAiGuide() })) {
+      aiGuideChecked.current = true;
+      return;
+    }
+    // Mark checked only once it actually opened, so a navigation during the
+    // short delay doesn't permanently swallow the guide.
+    const id = window.setTimeout(() => {
+      aiGuideChecked.current = true;
+      setAiGuideOpen(true);
+    }, 700);
+    return () => window.clearTimeout(id);
+  }, [hydrated, authLoading, pendingGuestImport, auth, screen, initialChallengeCode, initialPublicPack]);
+
+  const closeAiGuide = useCallback(() => {
+    markAiGuideSeen();
+    setAiGuideOpen(false);
+  }, []);
+
   /* ------------------------ auto password-change gate ------------------ */
   useEffect(() => {
     if (!auth?.profile.must_change_password) return;
@@ -356,6 +390,15 @@ export function CruddApp(
       window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
     },
     [screen, params, auth, playSound],
+  );
+
+  const startWithAiGuide = useCallback(
+    (copied: boolean) => {
+      markAiGuideSeen();
+      setAiGuideOpen(false);
+      navigate("import", { promptCopied: copied });
+    },
+    [navigate],
   );
 
   const goBack = useCallback(() => {
@@ -824,6 +867,8 @@ export function CruddApp(
           {importNote}
         </span>
       ) : null}
+
+      <AiCardsGuideDialog open={aiGuideOpen} onClose={closeAiGuide} onContinue={startWithAiGuide} />
     </AppContext.Provider>
   );
 }

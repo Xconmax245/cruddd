@@ -20,6 +20,7 @@ import {
   Swords,
   Target,
   Trophy,
+  Wand2,
 } from "lucide-react";
 import { useApp } from "@/lib/app-context";
 import { computeStreak, type Scoreboard } from "@/backend/core/progress";
@@ -30,9 +31,26 @@ import { NumberPopIn } from "@/components/motion/number-pop-in";
 import { Button, Label, ProgressBar, Surface } from "@/components/ui/primitives";
 import { firstName, formatDuration, greetingForNow, pluralize, resultMessage, timeAgo, todayLagos, weekdayName } from "@/lib/format";
 import { MOTION_EASE } from "@/lib/motion";
+import { markAiGuideSeen } from "@/lib/ai-guide";
+import { AiCardsGuideDialog } from "@/components/modals/ai-cards-guide-dialog";
 
 export function HomeScreen() {
   const { packs, attempts, runs, review, exams, auth, navigate, dataVersion } = useApp();
+
+  // "How AI makes cards" guide: auto-opens once at app level (CruddApp); this
+  // screen keeps a manual reopen link on the start card.
+  const [guideOpen, setGuideOpen] = useState(false);
+
+  const dismissGuide = () => {
+    markAiGuideSeen();
+    setGuideOpen(false);
+  };
+
+  const startFromGuide = (copied: boolean) => {
+    markAiGuideSeen();
+    setGuideOpen(false);
+    navigate("import", { promptCopied: copied });
+  };
 
   const today = todayLagos();
   const studyable = useMemo(() => packs.filter((p) => p.cards.length > 0), [packs]);
@@ -200,7 +218,17 @@ export function HomeScreen() {
               Type cards by hand
             </Button>
           </div>
-          <p className="mt-3 text-xs text-cloud/50">Pasting notes is the fastest way. One line per card.</p>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-xs text-cloud/50">Pasting notes is the fastest way. One line per card.</p>
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg text-xs text-cloud/70 underline decoration-cloud/25 underline-offset-4 transition hover:text-cloud"
+            >
+              <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
+              How AI makes cards
+            </button>
+          </div>
         </motion.section>
       ) : (
         <motion.section
@@ -673,6 +701,8 @@ export function HomeScreen() {
           </div>
         </div>
       ) : null}
+
+      <AiCardsGuideDialog open={guideOpen} onClose={dismissGuide} onContinue={startFromGuide} />
     </div>
   );
 }
