@@ -312,14 +312,14 @@ export function HomeScreen() {
             hint: wrongCards > 0 ? `${pluralize(wrongCards, "card")} to revisit` : "Nothing waiting right now",
             icon: Sparkles,
             onClick: () => navigate("mistakes"),
-            tone: "border border-border-soft bg-cloud text-ink",
+            tone: "border border-lavender/40 bg-lilac-mist text-ink",
           },
           {
             label: "Department library",
             hint: auth ? "Published packs from classmates" : "Browse published packs",
             icon: Layers,
             onClick: () => navigate("library"),
-            tone: "border border-border-soft bg-cloud text-ink",
+            tone: "border border-border-soft bg-surface-muted text-ink",
           },
         ].map((action, index) => {
           const Icon = action.icon;
