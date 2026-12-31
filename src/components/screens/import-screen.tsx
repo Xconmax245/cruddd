@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import {
   AI_PROMPT,
+  LONG_ANSWER_MAX_WORDS,
+  isLongAnswer,
   joinAlternatives,
   parsePaste,
   splitAlternatives,
@@ -189,6 +191,10 @@ export function ImportScreen() {
   const validDrafts = useMemo(() => drafts.filter(draftIsComplete), [drafts]);
   const pendingCount = drafts.length - validDrafts.length;
   const validCount = validDrafts.length;
+  const longAnswerCount = useMemo(
+    () => drafts.filter((d) => draftIsComplete(d) && isLongAnswer(d.answer)).length,
+    [drafts],
+  );
 
   const handleSave = async () => {
     if (!packTitle.trim()) {
@@ -464,6 +470,16 @@ export function ImportScreen() {
         </div>
       ) : null}
 
+      {longAnswerCount > 0 ? (
+        <div className="mt-5">
+          <Notice tone="warning">
+            {longAnswerCount === 1
+              ? `1 answer is over ${LONG_ANSWER_MAX_WORDS} words. Tap edit to shorten it — short answers are much easier to recall.`
+              : `${longAnswerCount} answers are over ${LONG_ANSWER_MAX_WORDS} words. Tap edit to shorten them — short answers are much easier to recall.`}
+          </Notice>
+        </div>
+      ) : null}
+
       <ul className="mt-6 space-y-2.5">
         {drafts.map((draft, index) => {
           const complete = draftIsComplete(draft);
@@ -499,6 +515,11 @@ export function ImportScreen() {
                     onChange={(v) => updateDraft(draft.id, { answer: v })}
                     maxLength={LIMITS.cardAnswer}
                     placeholder="Short answer"
+                    helper={
+                      isLongAnswer(draft.answer)
+                        ? `That answer is over ${LONG_ANSWER_MAX_WORDS} words — aim for a term of ${LONG_ANSWER_MAX_WORDS} words or fewer.`
+                        : undefined
+                    }
                   />
                   <div className="grid gap-3 sm:grid-cols-3">
                     <Field
@@ -553,6 +574,11 @@ export function ImportScreen() {
                     {draft.topic ? ` · ${draft.topic}` : ""}
                   </p>
                   {!complete ? <p className="mt-1 text-xs text-warning">Needs a look — tap edit to finish.</p> : null}
+                  {complete && isLongAnswer(draft.answer) ? (
+                    <p className="mt-1 text-xs text-warning">
+                      Long answer — over {LONG_ANSWER_MAX_WORDS} words. Tap edit to shorten it for easier recall.
+                    </p>
+                  ) : null}
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-0.5">

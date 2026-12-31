@@ -61,17 +61,19 @@
   --safe-top: env(safe-area-inset-top, 0px);
 }
 
-/* Dark theme: remaps the same semantic tokens so every screen follows along. */
+/* Dark theme: neutral pure-black surfaces. Tokens are remapped to flat,
+   un-tinted blacks and greys (owner preference 2026-12-31): no purple wash,
+   no page gradients and no glow blobs behind cards. */
 html[data-theme="dark"] {
   color-scheme: dark;
   --color-lavender: #c4b5f8;
   --color-lavender-deep: #ab95f2;
-  --color-lilac-mist: #2b2342;
-  --color-cloud: #17141f;
-  --color-ink: #f1edfa;
+  --color-lilac-mist: #1a1a1a;
+  --color-cloud: #0b0b0b;
+  --color-ink: #f2f2f2;
   --color-lime: #c7f36b;
-  --color-surface-muted: #1d1927;
-  --color-border-soft: #2c263a;
+  --color-surface-muted: #131313;
+  --color-border-soft: #262626;
   --color-pink-muted: #e2a3bc;
   --color-success: #7bc79f;
   --color-error: #f08a9a;
@@ -82,13 +84,17 @@ html[data-theme="dark"] {
 
 html[data-theme="dark"],
 html[data-theme="dark"] body {
-  background-color: #0f0d14;
+  background-color: #000000;
+  background-image: none;
+  background-attachment: scroll;
 }
 
-html[data-theme="dark"] body {
-  background-image:
-    radial-gradient(1100px 520px at 108% -8%, rgba(185, 167, 245, 0.14), transparent 62%),
-    radial-gradient(700px 420px at -10% 108%, rgba(199, 243, 107, 0.07), transparent 60%);
+/* Remove the decorative blurred lavender/lime glows and flat lavender blobs
+   on cards in dark mode. */
+html[data-theme="dark"] .blur-2xl.bg-lavender\/25,
+html[data-theme="dark"] .blur-3xl.bg-lime\/15,
+html[data-theme="dark"] .bg-lavender\/20 {
+  display: none;
 }
 
 ::selection {
@@ -189,6 +195,10 @@ body {
     radial-gradient(700px 420px at -10% 108%, rgba(199, 243, 107, 0.12), transparent 60%);
   background-attachment: fixed;
   background-repeat: no-repeat;
+}
+
+html[data-theme="dark"] body {
+  background-image: none;
 }
 
 button,

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   AI_PROMPT,
+  answerWordCount,
   exportCards,
+  isLongAnswer,
   findDuplicateGroups,
   formatCardLine,
   HEADER_ROW,
@@ -214,9 +216,20 @@ describe("helpers", () => {
     expect(AI_PROMPT).toBe(
       "Make flashcards from the notes I attach or send next. If I haven't sent them, ask for them. Reply only with one card per line:\n" +
         "question | answer | other accepted answers separated by ; | source | topic\n" +
-        "Short answers, one fact per card, only facts from my notes, inside one code block.\n" +
+        "Answers must be short term-style recall: 1 to 4 words at most (a name, term, number, list or short value), never a full sentence, clause or definition copied from my notes. If a fact only exists as a sentence, split it into separate cards so each answer stays a short term, and put synonyms, abbreviations or spelling variants in the other accepted answers field.\n" +
+        "Do not trade answer length for weak questions: every question must be exam-grade, testing mechanisms, distinctions, exceptions, values and applications straight from my notes, and must stay rigorous and difficult even though the answer is short. One fact per card, only facts from my notes, inside one code block.\n" +
         "Make every question and answer clear enough to study in both directions: normal mode shows the question and asks for the answer; reverse mode shows the answer and asks for the question. Do not add extra fields or commentary.",
     );
+  });
+
+  it("flags answers longer than 4 words as a soft warning", () => {
+    expect(answerWordCount("Polyhydroxy aldehydes or ketones")).toBe(4);
+    expect(isLongAnswer("Polyhydroxy aldehydes or ketones")).toBe(false);
+    expect(isLongAnswer("Carbon, hydrogen and oxygen")).toBe(false);
+    expect(isLongAnswer("Sodium-potassium ATPase pump")).toBe(false);
+    expect(isLongAnswer("They lack mitochondria and depend on glycolysis for ATP")).toBe(true);
+    expect(answerWordCount("   ")).toBe(0);
+    expect(isLongAnswer("")).toBe(false);
   });
 
   it("detects duplicate questions in the same pack", () => {

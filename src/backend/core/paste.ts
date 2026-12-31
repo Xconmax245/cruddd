@@ -16,6 +16,7 @@ export const FIELD_SEPARATOR = "|";
 export const ALTERNATIVE_SEPARATOR = ";";
 export const FIELD_NAMES = ["question", "answer", "alternatives", "source", "topic"] as const;
 export const HEADER_ROW = "question | answer | alt1; alt2 | source | topic";
+export const LONG_ANSWER_MAX_WORDS = 4;
 
 /**
  * The copy button prompt (owner decision 2026-12-28: keep it short and let the
@@ -24,7 +25,8 @@ export const HEADER_ROW = "question | answer | alt1; alt2 | source | topic";
 export const AI_PROMPT =
   "Make flashcards from the notes I attach or send next. If I haven't sent them, ask for them. Reply only with one card per line:\n" +
   "question | answer | other accepted answers separated by ; | source | topic\n" +
-  "Short answers, one fact per card, only facts from my notes, inside one code block.\n" +
+  "Answers must be short term-style recall: 1 to 4 words at most (a name, term, number, list or short value), never a full sentence, clause or definition copied from my notes. If a fact only exists as a sentence, split it into separate cards so each answer stays a short term, and put synonyms, abbreviations or spelling variants in the other accepted answers field.\n" +
+  "Do not trade answer length for weak questions: every question must be exam-grade, testing mechanisms, distinctions, exceptions, values and applications straight from my notes, and must stay rigorous and difficult even though the answer is short. One fact per card, only facts from my notes, inside one code block.\n" +
   "Make every question and answer clear enough to study in both directions: normal mode shows the question and asks for the answer; reverse mode shows the answer and asks for the question. Do not add extra fields or commentary.";
 
 export type ParsedLine =
@@ -87,6 +89,24 @@ export function questionKey(question: string): string {
     .replace(/\s+/g, " ")
     .trim()
     .replace(/[\s.,;:!?]+$/g, "");
+}
+
+/**
+ * Count words in an answer (whitespace-separated tokens; numbers and
+ * hyphenated terms count as one word).
+ */
+export function answerWordCount(answer: string): number {
+  const trimmed = answer.trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token)).length;
+}
+
+/**
+ * True when an answer is longer than the short-recall target. This is a soft
+ * import warning only: it never blocks saving a card.
+ */
+export function isLongAnswer(answer: string): boolean {
+  return answerWordCount(answer) > LONG_ANSWER_MAX_WORDS;
 }
 
 /**
